@@ -475,10 +475,16 @@ export async function getInspirationalQuote(userId: string, input: { category?: 
   const finalPool = filtered.length > 0 ? filtered : pool;
   const selected = finalPool[Math.floor(Math.random() * finalPool.length)];
   return {
+    id: selected.id || undefined,
     text: selected.text || (selected as any).quote,
     author: selected.author,
     category: selected.category
   };
+}
+
+export async function getCustomQuotes(userId: string) {
+  const keys = getKeys(userId);
+  return await redis.get<any[]>(keys.quotes) || [];
 }
 
 export async function saveQuote(userId: string, input: { text: string, author: string, category: string }) {
@@ -798,6 +804,7 @@ export interface UserPersona {
   interests?: string;
   name?: string;
   theme?: string;
+  mood?: string;
 }
 
 export async function getUserPersona(userId: string): Promise<UserPersona | null> {

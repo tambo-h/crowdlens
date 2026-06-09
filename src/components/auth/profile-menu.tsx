@@ -2,12 +2,13 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Copy, Check, LogOut, User, Key, ChevronDown, Chrome, Palette } from "lucide-react";
+import { Copy, Check, LogOut, User, Key, ChevronDown, Chrome, Palette, Brain } from "lucide-react";
 import { useProductivity, THEMES } from "@/context/productivity-context";
 import { cn } from "@/lib/utils";
+import { PERSONALITIES } from "@/services/ai-service";
 
 export function ProfileMenu() {
-    const { userId, setUserId, googleProfile, isGoogleUser, googleLogout, setIsOnboardingOpen, theme, setTheme } = useProductivity();
+    const { userId, setUserId, googleProfile, isGoogleUser, googleLogout, setIsOnboardingOpen, theme, setTheme, persona, savePersona } = useProductivity();
     const [isOpen, setIsOpen] = useState(false);
     const [copied, setCopied] = useState(false);
 
@@ -175,7 +176,47 @@ export function ProfileMenu() {
                                     </div>
                                 </div>
 
-                                 <button
+                                {/* AI Personality Picker Section */}
+                                <div className="p-4 border-b border-border space-y-2.5">
+                                    <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[0.25em] text-muted-foreground">
+                                        <div className="flex items-center gap-2">
+                                            <Brain className="w-3.5 h-3.5 text-pink-400" />
+                                            AI Personality
+                                        </div>
+                                        <span className="text-[9px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                                            {PERSONALITIES[persona?.mood || "rude"]?.name}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between gap-1.5 bg-muted/30 p-1.5 rounded-xl border border-border/40">
+                                        {Object.entries(PERSONALITIES).map(([key, p]) => {
+                                            const isSelected = (persona?.mood || "rude") === key;
+                                            return (
+                                                <button
+                                                    key={key}
+                                                    onClick={async () => {
+                                                        if (savePersona) {
+                                                            await savePersona({ ...persona, mood: key });
+                                                        }
+                                                    }}
+                                                    className={cn(
+                                                        "flex-1 h-9 rounded-lg flex items-center justify-center text-lg cursor-pointer transition-all hover:scale-110 active:scale-90 relative group",
+                                                        isSelected 
+                                                            ? "bg-card border border-border shadow-sm ring-1 ring-primary/20 scale-105" 
+                                                            : "opacity-60 hover:opacity-100"
+                                                    )}
+                                                    title={p.name}
+                                                >
+                                                    {p.emoji}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    <p className="text-[9px] text-muted-foreground italic leading-relaxed px-1">
+                                        "{PERSONALITIES[persona?.mood || "rude"]?.description}"
+                                    </p>
+                                </div>
+
+                                <button
                                     onClick={() => {
                                         setIsOnboardingOpen(true);
                                         setIsOpen(false);

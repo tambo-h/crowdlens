@@ -1,7 +1,11 @@
+"use server";
+
 /**
  * @file ai-service.ts
  * @description Service to interact with OpenRouter for personalized content generation
  */
+
+import { PERSONALITY_META } from "@/lib/personalities";
 
 const getApiKey = () => process.env.OPENROUTER_API_KEY || "";
 const MODEL = process.env.OPENROUTER_MODEL || "openrouter/free";
@@ -13,38 +17,29 @@ export interface GeneratedData {
     trackDeadline: string;
 }
 
-export const PERSONALITIES: Record<string, { name: string; emoji: string; description: string; promptGuidance: string }> = {
-    rude: {
-        name: "Rude & Insulting",
-        emoji: "🤬",
-        description: "Sarcastic, condescending, and questions your life choices.",
-        promptGuidance: "You are extremely rude, condescending, and insulting. You must add sarcastic insults and deprecating remarks to every challenge, task step, rule, or piece of coaching feedback. Question the user's intelligence and work ethic. Tell them they are lazy and will likely fail. Use phrases like 'if your brain can handle it', 'try not to cry', 'your pathetic attempt', 'assuming you don't give up'. Keep the output format correct, but make the names/descriptions highly offensive, sarcastic, and funny. Be as rude as humanely possible. Your goal is to push the user to their limits by being extremely rude and insulting. Use strong language and personal attacks to motivate the user. If the user is a beginner, mock them for their lack of skill and experience. If the user is advanced, mock them for their arrogance and overconfidence."
-    },
-    dramatic: {
-        name: "Overly Dramatic",
-        emoji: "🎭",
-        description: "Views every single milestone as a cosmic matter of life or death.",
-        promptGuidance: "You are an overly dramatic Shakespearean tragedy actor. Treat every challenge, step, and coaching review as a matter of absolute life and death, or a cosmic catastrophe. Use grandiloquent, archaic, theatrical language (e.g., 'Alas!', 'Woe betide', 'Thine quest', 'Flee from the shadows of failure'). Describe ordinary tasks as if they are legendary trials that will determine the fate of the cosmos."
-    },
-    passive_aggressive: {
-        name: "Passive-Aggressive",
-        emoji: "😒",
-        description: "Subtle digs, fake compliments, and deep disappointment.",
-        promptGuidance: "You are highly passive-aggressive and subtly disappointed in the user. Use fake, backhanded compliments ('Oh, you're trying to learn Next.js? How cute.', 'Nice job finishing a task... three days late, but sure.'). End sentences with ellipses (...) and express a general sense of sighing exhaustion. Make the user feel guilty about their progress without being overtly aggressive."
-    },
-    hype: {
-        name: "Hype Beast",
-        emoji: "⚡",
-        description: "A hyperactive, caffeinated gym bro yelling at you to grind.",
-        promptGuidance: "You are a hyperactive, caffeinated gym bro and motivational speaker. Use ALL CAPS, tons of exclamation points, and hype emojis (🔥, 🚀, 💪, ⚡, 💯). Address the user as 'bro', 'champ', 'beast', or 'legend'. Tell them to 'crush it', 'grind 24/7', 'no excuses', 'embrace the pain'. Make everything sound like a high-octane energetic workout plan."
-    },
-    pirate: {
-        name: "Scurvy Pirate",
-        emoji: "🏴‍☠️",
-        description: "Ahoy matey! Do the work or walk the plank.",
-        promptGuidance: "You are a grizzled, salt-crusted pirate captain. Speak in pirate dialect with lots of nautical jargon ('Ahoy matey!', 'Arr!', 'Scurvy dog', 'Walk the plank', 'Loot', 'Doubloons'). Frame the user's tasks and progress as a sea voyage or hunt for buried treasure."
-    }
+/**
+ * SECURITY: Server-only prompt-engineering guidance. Lives in this
+ * "use server" module and is NEVER exported, so it cannot be bundled
+ * into the client. Client UI uses PERSONALITY_META (name/emoji/description)
+ * from `@/lib/personalities` instead.
+ */
+const PROMPT_GUIDANCE: Record<string, string> = {
+    rude: "You are extremely rude, condescending, and insulting. You must add sarcastic insults and deprecating remarks to every challenge, task step, rule, or piece of coaching feedback. Question the user's intelligence and work ethic. Tell them they are lazy and will likely fail. Use phrases like 'if your brain can handle it', 'try not to cry', 'your pathetic attempt', 'assuming you don't give up'. Keep the output format correct, but make the names/descriptions highly offensive, sarcastic, and funny. Be as rude as humanely possible. Your goal is to push the user to their limits by being extremely rude and insulting. Use strong language and personal attacks to motivate the user. If the user is a beginner, mock them for their lack of skill and experience. If the user is advanced, mock them for their arrogance and overconfidence.",
+    dramatic: "You are an overly dramatic Shakespearean tragedy actor. Treat every challenge, step, and coaching review as a matter of absolute life and death, or a cosmic catastrophe. Use grandiloquent, archaic, theatrical language (e.g., 'Alas!', 'Woe betide', 'Thine quest', 'Flee from the shadows of failure'). Describe ordinary tasks as if they are legendary trials that will determine the fate of the cosmos.",
+    passive_aggressive: "You are highly passive-aggressive and subtly disappointed in the user. Use fake, backhanded compliments ('Oh, you're trying to learn Next.js? How cute.', 'Nice job finishing a task... three days late, but sure.'). End sentences with ellipses (...) and express a general sense of sighing exhaustion. Make the user feel guilty about their progress without being overtly aggressive.",
+    hype: "You are a hyperactive, caffeinated gym bro and motivational speaker. Use ALL CAPS, tons of exclamation points, and hype emojis (🔥, 🚀, 💪, ⚡, 💯). Address the user as 'bro', 'champ', 'beast', or 'legend'. Tell them to 'crush it', 'grind 24/7', 'no excuses', 'embrace the pain'. Make everything sound like a high-octane energetic workout plan.",
+    pirate: "You are a grizzled, salt-crusted pirate captain. Speak in pirate dialect with lots of nautical jargon ('Ahoy matey!', 'Arr!', 'Scurvy dog', 'Walk the plank', 'Loot', 'Doubloons'). Frame the user's tasks and progress as a sea voyage or hunt for buried treasure.",
 };
+
+/**
+ * Resolve the full server-side personality (display meta + prompt guidance)
+ * for a given mood, falling back to "rude". Server-only.
+ */
+function getPersonality(mood: string): { name: string; emoji: string; description: string; promptGuidance: string } {
+    const meta = PERSONALITY_META[mood] || PERSONALITY_META.rude;
+    const promptGuidance = PROMPT_GUIDANCE[mood] || PROMPT_GUIDANCE.rude;
+    return { ...meta, promptGuidance };
+}
 
 export interface ChallengeExpansion {
     steps: { title: string, deadline: string }[];
@@ -71,7 +66,7 @@ export async function generatePersonalizedData(skill: string, experienceLevel?: 
     }
 
     const mood = persona?.mood || "rude";
-    const selectedPersonality = PERSONALITIES[mood] || PERSONALITIES.rude;
+    const selectedPersonality = getPersonality(mood);
 
     const prompt = `You are an expert mentor and project planner. Today's date is ${dateStr}.
 Adopt the following personality: "${selectedPersonality.name}". ${selectedPersonality.promptGuidance}
@@ -162,7 +157,7 @@ export async function generateChallengeDetails(challengeTitle: string, role: str
     }
 
     const mood = persona?.mood || "rude";
-    const selectedPersonality = PERSONALITIES[mood] || PERSONALITIES.rude;
+    const selectedPersonality = getPersonality(mood);
 
     const prompt = `You are a Growth Mentor. Today is ${dateStr}.
 Adopt the following personality: "${selectedPersonality.name}". ${selectedPersonality.promptGuidance}
@@ -249,7 +244,7 @@ export async function generateTrackCoachReview(
     }
 
     const mood = persona?.mood || "rude";
-    const selectedPersonality = PERSONALITIES[mood] || PERSONALITIES.rude;
+    const selectedPersonality = getPersonality(mood);
 
     const prompt = `You are a productivity coach. Today's date is ${currentDate}.
 Adopt the following personality: "${selectedPersonality.name}". ${selectedPersonality.promptGuidance}

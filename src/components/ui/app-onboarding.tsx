@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Target, Search, Timer, Zap, ArrowRight, ArrowLeft, X, CheckCircle2, User, Palette } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useProductivity, THEMES } from "@/context/productivity-context";
-import { PERSONALITIES } from "@/services/ai-service";
+import { PERSONALITY_META } from "@/lib/personalities";
 
 const TUTORIAL_STEPS = [
   {
@@ -291,7 +291,7 @@ export function AppOnboarding() {
                           AI Companion Personality
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {Object.entries(PERSONALITIES).map(([key, p]) => {
+                          {Object.entries(PERSONALITY_META).map(([key, p]) => {
                             const isSelected = formData.mood === key;
                             return (
                               <button

@@ -67,8 +67,8 @@ import {
   addChallengeStep,
   updateChallengeStep,
   deleteChallengeStep,
+  expandChallenge,
 } from "@/services/productivity-service";
-import { generatePersonalizedData, generateChallengeDetails } from "@/services/ai-service";
 import { getUserStats, getGlobalLeaderboard } from "@/services/gamification-service";
 
 export const tools: TamboTool[] = [
@@ -141,18 +141,19 @@ export const tools: TamboTool[] = [
     inputSchema: z.object({ title: z.string(), role: z.string(), steps: z.array(z.object({ title: z.string() })).optional() }),
     outputSchema: z.any(),
   },
-  {
-    name: "generateChallengeDetails",
-    description: "Generate detailed steps and resources for a specific challenge using AI.",
-    tool: generateChallengeDetails as any,
-    inputSchema: z.object({ challengeTitle: z.string(), role: z.string() }),
-    outputSchema: z.any(),
-  },
+  
   {
     name: "deleteChallenge",
     description: "Delete a skill challenge.",
     tool: deleteChallenge as any,
     inputSchema: z.object({ challengeId: z.string() }),
+    outputSchema: z.any(),
+  },
+  {
+    name: "expandChallenge",
+    description: "Expand a challenge using AI to generate detailed steps and resources.",
+    tool: expandChallenge as any,
+    inputSchema: z.object({ userId: z.string().optional(), challengeId: z.string() }),
     outputSchema: z.any(),
   },
   {

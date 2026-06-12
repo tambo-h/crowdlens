@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Copy, Check, LogOut, User, Key, ChevronDown, Chrome, Palette, Brain } from "lucide-react";
 import { useProductivity, THEMES } from "@/context/productivity-context";
 import { cn } from "@/lib/utils";
-import { PERSONALITIES } from "@/services/ai-service";
+import { PERSONALITY_META } from "@/lib/personalities";
 
 export function ProfileMenu() {
     const { userId, setUserId, googleProfile, isGoogleUser, googleLogout, setIsOnboardingOpen, theme, setTheme, persona, savePersona } = useProductivity();
@@ -184,11 +184,11 @@ export function ProfileMenu() {
                                             AI Personality
                                         </div>
                                         <span className="text-[9px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
-                                            {PERSONALITIES[persona?.mood || "rude"]?.name}
+                                            {PERSONALITY_META[persona?.mood || "rude"]?.name}
                                         </span>
                                     </div>
                                     <div className="flex justify-between gap-1.5 bg-muted/30 p-1.5 rounded-xl border border-border/40">
-                                        {Object.entries(PERSONALITIES).map(([key, p]) => {
+                                        {Object.entries(PERSONALITY_META).map(([key, p]) => {
                                             const isSelected = (persona?.mood || "rude") === key;
                                             return (
                                                 <button
@@ -212,7 +212,7 @@ export function ProfileMenu() {
                                         })}
                                     </div>
                                     <p className="text-[9px] text-muted-foreground italic leading-relaxed px-1">
-                                        "{PERSONALITIES[persona?.mood || "rude"]?.description}"
+                                        "{PERSONALITY_META[persona?.mood || "rude"]?.description}"
                                     </p>
                                 </div>
 

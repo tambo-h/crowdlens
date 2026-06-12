@@ -134,6 +134,16 @@ export function QuickSearch() {
 
   return (
     <>
+      {/* Mobile Search Icon Button */}
+      <button
+        onClick={() => setIsOpen(true)}
+        className="sm:hidden p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-full transition-all flex items-center justify-center cursor-pointer"
+        title="Quick Search"
+      >
+        <Search className="w-5 h-5" />
+      </button>
+
+      {/* Desktop Search Trigger Box */}
       <div 
         role="button"
         tabIndex={0}
@@ -144,7 +154,7 @@ export function QuickSearch() {
             setIsOpen(true);
           }
         }}
-        className="flex items-center gap-2 px-3 py-1.5 h-10 w-full sm:w-64 lg:w-96 rounded-2xl bg-muted/40 border border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-all group relative overflow-hidden cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        className="hidden sm:flex items-center gap-2 px-3 py-1.5 h-10 w-full sm:w-64 lg:w-96 rounded-2xl bg-muted/40 border border-border/50 text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-all group relative overflow-hidden cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       >
         <Search className="w-4 h-4" />
         <span className="text-[11px] font-bold uppercase tracking-wider">Quick Search...</span>

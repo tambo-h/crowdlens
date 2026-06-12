@@ -40,6 +40,7 @@ interface PomodoroState {
 interface ProductivityContextType {
     // Auth/User
     userId: string | null;
+    isAuthLoading: boolean;
     setUserId: React.Dispatch<React.SetStateAction<string | null>>;
     onboardGuest: () => Promise<void>;
     googleProfile: GoogleProfile | null;
@@ -128,6 +129,7 @@ const ProductivityContext = createContext<ProductivityContextType | undefined>(u
 
 export function ProductivityProvider({ children }: { children: React.ReactNode }) {
     const [userId, setUserId] = useState<string | null>(null);
+    const [isAuthLoading, setIsAuthLoading] = useState(true);
     const [googleProfile, setGoogleProfile] = useState<GoogleProfile | null>(null);
     const [activeView, setActiveView] = useState("dashboard");
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -320,6 +322,9 @@ export function ProductivityProvider({ children }: { children: React.ReactNode }
             .catch(() => {
                 const storedId = localStorage.getItem("taskstack_pin_id");
                 if (storedId) setUserId(storedId);
+            })
+            .finally(() => {
+                setIsAuthLoading(false);
             });
     }, []);
 
@@ -636,7 +641,7 @@ export function ProductivityProvider({ children }: { children: React.ReactNode }
 
     return (
         <ProductivityContext.Provider value={{
-            userId, setUserId, onboardGuest,
+            userId, isAuthLoading, setUserId, onboardGuest,
             googleProfile, isGoogleUser, signInWithGoogle, googleLogout,
             challenges, isLoadingChallenges, expandingIds, refreshChallenges, toggleChallenge: handleToggleChallenge, expandChallengeDetails, abortExpansion,
             saveChallenge: handleSaveChallenge, updateChallenge: handleUpdateChallenge, deleteChallenge: handleDeleteChallenge, deleteRoleTrack: handleDeleteRoleTrack,

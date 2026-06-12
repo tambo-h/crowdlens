@@ -174,7 +174,7 @@ function ThemePicker() {
 }
 
 function HomeContent() {
-  const { activeView, setActiveView, isChatOpen, setIsChatOpen, challenges, triggerCreativeRefresh, userId, currentEnergy, confirmState, closeConfirm, lastSetupRole, setLastSetupRole, isLoadingChallenges } = useProductivity();
+  const { activeView, setActiveView, isChatOpen, setIsChatOpen, challenges, triggerCreativeRefresh, userId, isAuthLoading, currentEnergy, confirmState, closeConfirm, lastSetupRole, setLastSetupRole, isLoadingChallenges } = useProductivity();
   const isLowEnergy = currentEnergy !== null && currentEnergy <= 3;
 
   const [showMobileMenu, setShowMobileMenu] = React.useState(false);
@@ -205,6 +205,18 @@ function HomeContent() {
   }, [lastSetupRole, isLoadingChallenges, setActiveView, setLastSetupRole]);
 
 
+
+  if (isAuthLoading) {
+    return (
+      <div className="h-screen w-screen bg-slate-950 flex flex-col items-center justify-center gap-4 text-white font-sans">
+        <div className="relative">
+          <div className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
+          <Loader2 className="w-10 h-10 text-primary animate-spin relative z-10" />
+        </div>
+        <p className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">Initializing TaskStack OS...</p>
+      </div>
+    );
+  }
 
   if (!userId) {
     return <Onboarding />;
@@ -410,7 +422,9 @@ function HomeContent() {
             <button className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-full transition-all">
               <Bell className="w-5 h-5" />
             </button>
-            <ThemePicker />
+             <div className="hidden md:block">
+              <ThemePicker />
+            </div>
             <ProfileMenu />
           </div>
         </header>
@@ -540,7 +554,7 @@ const TamboProviderWithContext = () => {
       "saveSnippet", "getSnippets", "updateSnippet", "deleteSnippet", "saveStandupEntry",
       "logEnergyLevel", "getEnergyData", "saveWeeklyReview", "getWeeklyReviews",
       "togglePracticedRule", "saveQuote", "updateQuote", "deleteQuote",
-      "seedProductivityData", "setupPersonalizedWorkspace", "generateChallengeDetails",
+      "seedProductivityData", "setupPersonalizedWorkspace", "expandChallenge",
       "getGamificationStats", "getGlobalLeaderboard"
     ];
 

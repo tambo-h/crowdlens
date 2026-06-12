@@ -626,11 +626,11 @@ export function SkillTracker({ challenges: challengesByAI = [] }: SkillTrackerPr
                                       <button onClick={() => setEditingChallengeId(null)} className="p-1 hover:bg-muted text-red-500 rounded"><X className="w-4 h-4" /></button>
                                     </div>
                                   ) : (
-                                    <div className="flex items-center justify-between group/title">
-                                      <h3 className={`font-bold text-base transition-all ${challenge.completed ? "line-through text-muted-foreground" : "text-foreground group-hover:text-primary"}`}>
+                                    <div className="relative w-full group/title min-h-[32px] flex items-center">
+                                      <h3 className={`font-bold text-base transition-all pr-[76px] ${challenge.completed ? "line-through text-muted-foreground" : "text-foreground group-hover:text-primary"}`}>
                                         {challenge.title}
                                       </h3>
-                                      <div className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/title:opacity-100 transition-opacity flex gap-1 bg-background/50 rounded-lg p-1 border border-border pb-2">
+                                      <div className="absolute right-0 top-1/2 -translate-y-1/2 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/title:opacity-100 transition-opacity flex gap-1 bg-background/80 backdrop-blur-sm shadow-sm rounded-lg p-1 border border-border z-10">
                                         <button onClick={(e) => handleStartEditMainTask(challenge, e)} className="p-1.5 hover:bg-muted rounded-md text-muted-foreground hover:text-primary transition-colors" title="Edit challenge"><Edit2 className="w-4 h-4" /></button>
                                         <button
                                           onClick={(e) => {

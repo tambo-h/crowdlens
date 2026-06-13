@@ -42,7 +42,8 @@ import {
   Crown,
   Mountain,
   Palette,
-  Check
+  Check,
+  StickyNote
 } from "lucide-react";
 
 // Creative tool imports
@@ -52,6 +53,7 @@ import { StyledStandupLog } from "@/components/productivity/creative/standup-log
 import { StyledEnergyMapper } from "@/components/productivity/creative/energy-mapper/styled-mapper";
 import { StyledWeeklyReview } from "@/components/productivity/creative/weekly-review/styled-review";
 
+import { StickyNotes } from "@/components/productivity/sticky-notes";
 import { Onboarding } from "@/components/auth/onboarding";
 import { ProfileMenu } from "@/components/auth/profile-menu";
 import { QuickSearch } from "@/components/productivity/quick-search";
@@ -73,7 +75,7 @@ const GlobalLoadingOverlay = ({ isProcessingAI }: { isProcessingAI: boolean }) =
             <div className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
             <Loader2 className="w-4 h-4 text-primary animate-spin relative z-10" />
           </div>
-          <span className="text-[11px] font-black uppercase tracking-[0.2em] text-foreground/80">
+          <span className="text-[11px] font-black uppercase tracking-[0.2em] text-foreground/80 shimmer-text">
             AI is working…
           </span>
         </div>
@@ -213,7 +215,7 @@ function HomeContent() {
           <div className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
           <Loader2 className="w-10 h-10 text-primary animate-spin relative z-10" />
         </div>
-        <p className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">Initializing TaskStack OS...</p>
+        <p className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground shimmer-text">Initializing TaskStack OS...</p>
       </div>
     );
   }
@@ -230,6 +232,7 @@ function HomeContent() {
     { id: "links", label: "Links", icon: <LinkIcon className="w-4 h-4" /> },
     { id: "inspiration", label: "Inspiration", icon: <Lightbulb className="w-4 h-4" /> },
     { id: "rules", label: "Rules", icon: <BookOpen className="w-4 h-4" /> },
+    { id: "sticky", label: "Sticky Notes", icon: <StickyNote className="w-4 h-4" /> },
     { separator: true },
     { id: "journal", label: "Distractions", icon: <AlertOctagon className="w-4 h-4" /> },
     { id: "snippets", label: "Snippets", icon: <FileCode className="w-4 h-4" /> },
@@ -467,6 +470,8 @@ function HomeContent() {
               <ProductivityRules />
             </div>
           )}
+
+          {activeView === "sticky" && <StickyNotes />}
 
           {/* Creative Views */}
           {activeView === "journal" && <StyledDistractionJournal showAnalytics={false} />}

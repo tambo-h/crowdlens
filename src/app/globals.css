@@ -575,3 +575,80 @@ You can remove this if you don't want to use it.
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+/* ============================================================
+   Reactive UI effects — fire, shred, shimmer, ripple
+   ============================================================ */
+
+/* --- Burning overdue tasks (B2) --- */
+@keyframes flame-flicker {
+  0%, 100% { transform: scaleY(1) scaleX(1) translateY(0); opacity: 0.95; }
+  25%      { transform: scaleY(1.25) scaleX(0.92) translateY(-3px); opacity: 1; }
+  50%      { transform: scaleY(0.85) scaleX(1.08) translateY(1px); opacity: 0.85; }
+  75%      { transform: scaleY(1.15) scaleX(0.96) translateY(-2px); opacity: 1; }
+}
+@keyframes ember-rise {
+  0%   { transform: translateY(0) scale(1); opacity: 0; }
+  15%  { opacity: 1; }
+  100% { transform: translateY(-34px) scale(0.3); opacity: 0; }
+}
+@keyframes fire-glow {
+  0%, 100% { box-shadow: 0 0 18px -2px rgba(249,115,22,0.45), 0 0 6px -1px rgba(239,68,68,0.5) inset; }
+  50%      { box-shadow: 0 0 30px 2px rgba(249,115,22,0.7), 0 0 10px -1px rgba(234,179,8,0.55) inset; }
+}
+.fire-card { animation: fire-glow 1.6s ease-in-out infinite; border-color: rgba(249,115,22,0.55) !important; }
+.fire-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; z-index: 5; }
+.fire-overlay .flame {
+  position: absolute; bottom: -6px; width: 26px; height: 38px;
+  background: radial-gradient(ellipse at bottom, #fde047 0%, #f97316 45%, #ef4444 75%, transparent 100%);
+  border-radius: 50% 50% 40% 40% / 60% 60% 40% 40%;
+  filter: blur(2px); mix-blend-mode: screen; transform-origin: bottom center;
+  animation: flame-flicker 0.7s ease-in-out infinite;
+}
+.fire-overlay .ember {
+  position: absolute; bottom: 4px; width: 3px; height: 3px; border-radius: 9999px;
+  background: #fbbf24; filter: blur(0.5px); animation: ember-rise 1.4s ease-out infinite;
+}
+
+/* --- Shred-on-delete (B1) --- */
+@keyframes shred-fall {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(140px) rotate(var(--shred-rot, 8deg)); opacity: 0; }
+}
+.shred-overlay { position: absolute; inset: 0; display: flex; z-index: 30; pointer-events: none; border-radius: inherit; overflow: hidden; }
+.shred-strip { flex: 1 1 0; background: var(--card); border-right: 1px solid rgba(0,0,0,0.06); will-change: transform, opacity; animation: shred-fall 0.6s cubic-bezier(0.55,0,0.85,0.35) forwards; }
+
+/* --- Shimmer sweep (B6) --- */
+@keyframes shimmer-sweep {
+  0%   { background-position: -150% 0; }
+  100% { background-position: 250% 0; }
+}
+.shimmer-text {
+  background: linear-gradient(100deg, currentColor 30%, rgba(255,255,255,0.85) 50%, currentColor 70%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: shimmer-sweep 2.2s linear infinite;
+}
+.shimmer-skeleton {
+  background: linear-gradient(100deg, var(--muted) 30%, rgba(255,255,255,0.55) 50%, var(--muted) 70%);
+  background-size: 200% 100%; animation: shimmer-sweep 1.6s linear infinite;
+}
+
+/* --- Ripple (B6) --- */
+@keyframes ripple-expand {
+  0%   { transform: scale(0); opacity: 0.5; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+/* Note: do NOT force position here — it would override `fixed`/`absolute`
+   hosts (e.g. the floating chat button). Hosts must establish their own
+   positioning context (add Tailwind `relative` if statically positioned). */
+.ripple-host { overflow: hidden; }
+.ripple-dot {
+  position: absolute; border-radius: 9999px; background: currentColor; opacity: 0.35;
+  transform: scale(0); pointer-events: none; animation: ripple-expand 0.6s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fire-card, .fire-overlay .flame, .fire-overlay .ember,
+  .shred-strip, .shimmer-text, .shimmer-skeleton, .ripple-dot { animation: none !important; }
+}

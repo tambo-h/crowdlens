@@ -10,6 +10,8 @@ import {
   Tooltip,
   TooltipProvider,
 } from "@/components/tambo/suggestions-tooltip";
+import { useProductivitySafe } from "@/context/productivity-context";
+import { consumeChatQuota } from "@/services/limits-config";
 import { cn } from "@/lib/utils";
 import {
   useIsTamboTokenUpdating,
@@ -458,6 +460,7 @@ const MessageInputInternal = React.forwardRef<
     removeImage,
   } = useTamboThreadInput();
   const { cancel, thread } = useTamboThread();
+  const userId = useProductivitySafe()?.userId ?? null;
   const [displayValue, setDisplayValue] = React.useState("");
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [imageError, setImageError] = React.useState<string | null>(null);
@@ -490,6 +493,23 @@ const MessageInputInternal = React.forwardRef<
       // Clear any previous errors
       setSubmitError(null);
       setImageError(null);
+
+      // Daily chat quota guard — no unlimited chats.
+      if (userId) {
+        try {
+          const quota = await consumeChatQuota(userId);
+          if (!quota.allowed) {
+            setSubmitError(
+              `Daily chat limit reached (${quota.limit}/day). Resets in 24h.`
+            );
+            return;
+          }
+        } catch (err) {
+          // Fail open: never block chat on a quota-check error.
+          console.error("[ChatQuota] check failed", err);
+        }
+      }
+
       setDisplayValue("");
       storeValueInSessionStorage(thread.id);
       setIsSubmitting(true);
@@ -547,6 +567,7 @@ const MessageInputInternal = React.forwardRef<
       removeImage,
       editorRef,
       thread.id,
+      userId,
     ]
   );
 

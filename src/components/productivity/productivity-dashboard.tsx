@@ -87,19 +87,28 @@ export function ProductivityDashboard({
 
   const userName = googleProfile?.name || persona?.name || dashboardData.userName || initialUserName || "User";
 
+  // iOS home-screen feel: icons/cards "open" by scaling up from their own
+  // origin with a springy overshoot, staggered like apps launching.
   const containerVariants = {
     hidden: { opacity: 0 },
     show: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.1
-      }
-    }
+        delayChildren: 0.05,
+        staggerChildren: 0.055,
+      },
+    },
   };
 
   const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
+    hidden: { opacity: 0, scale: 0.55, y: 14, filter: "blur(8px)" },
+    show: {
+      opacity: 1,
+      scale: 1,
+      y: 0,
+      filter: "blur(0px)",
+      transition: { type: "spring" as const, stiffness: 320, damping: 22, mass: 0.7 },
+    },
   };
 
   return (
@@ -179,7 +188,8 @@ export function ProductivityDashboard({
           {/* Pomodoro Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -206,7 +216,8 @@ export function ProductivityDashboard({
           {/* Skills Mastery Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -235,7 +246,8 @@ export function ProductivityDashboard({
           {/* Streak Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -254,7 +266,8 @@ export function ProductivityDashboard({
           {/* Energy Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">

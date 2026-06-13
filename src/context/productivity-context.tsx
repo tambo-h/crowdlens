@@ -125,7 +125,13 @@ interface ProductivityContextType {
     setTheme: (theme: string) => Promise<void>;
 }
 
-const ProductivityContext = createContext<ProductivityContextType | undefined>(undefined);
+export const ProductivityContext = createContext<ProductivityContextType | undefined>(undefined);
+
+/**
+ * Non-throwing accessor — returns null when used outside ProductivityProvider
+ * (e.g. the standalone /chat route). Use when the consumer is optional.
+ */
+export const useProductivitySafe = () => useContext(ProductivityContext);
 
 export function ProductivityProvider({ children }: { children: React.ReactNode }) {
     const [userId, setUserId] = useState<string | null>(null);

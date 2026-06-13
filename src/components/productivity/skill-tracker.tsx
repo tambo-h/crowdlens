@@ -17,6 +17,8 @@ import ReactMarkdown from "react-markdown";
 import { useXPToast } from "./xp-toast";
 import { useNudgeManager } from "./nudge-manager";
 import { findLevelUp } from "@/services/nudges-config";
+import { ShredOverlay, FireOverlay, isOverdue } from "./effects/task-effects";
+import { useFirstLoadToday } from "@/lib/use-first-load-today";
 
 export const skillTrackerSchema = z.object({
   challenges: z.array(
@@ -255,6 +257,8 @@ export function SkillTracker({ challenges: challengesByAI = [] }: SkillTrackerPr
   const [newStepTitle, setNewStepTitle] = useState("");
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [shreddingId, setShreddingId] = useState<string | null>(null);
+  const firstLoadToday = useFirstLoadToday();
   const didInitRef = useRef(false);
 
   const [editingDeadlineId, setEditingDeadlineId] = useState<string | null>(null);
@@ -591,18 +595,35 @@ export function SkillTracker({ challenges: challengesByAI = [] }: SkillTrackerPr
                       )}
 
                       <div className="space-y-3">
-                        {roleChallenges.map((challenge) => (
-                          <div
+                        {roleChallenges.map((challenge, cardIdx) => {
+                          const overdue = isOverdue(challenge.deadline, challenge.completed);
+                          return (
+                          <motion.div
                             key={challenge.id}
                             data-task-id={challenge.id}
-                            className={`group border rounded-xl transition-all duration-300 relative ${
-                                challenge.completed 
-                                  ? "bg-muted/10 border-border opacity-70" 
-                                  : expandedId === challenge.id
-                                    ? "bg-background border-primary/50 shadow-xl shadow-primary/5 ring-1 ring-primary/20"
-                                    : "bg-background/80 border-border hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 backdrop-blur-sm"
-                               }`}
+                            initial={firstLoadToday ? { opacity: 0, y: 48, scale: 0.88, filter: "blur(10px)" } : false}
+                            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+                            transition={firstLoadToday
+                              ? { delay: cardIdx * 0.09, type: "spring", stiffness: 240, damping: 20 }
+                              : { duration: 0 }}
+                            className={cn(
+                              "group border rounded-xl transition-all duration-300 relative",
+                              challenge.completed
+                                ? "bg-muted/10 border-border opacity-70"
+                                : expandedId === challenge.id
+                                  ? "bg-background border-primary/50 shadow-xl shadow-primary/5 ring-1 ring-primary/20"
+                                  : "bg-background/80 border-border hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 backdrop-blur-sm",
+                              overdue && "fire-card"
+                            )}
                           >
+                            {overdue && <FireOverlay />}
+                            <ShredOverlay
+                              active={shreddingId === challenge.id}
+                              onDone={() => {
+                                if (deleteChallenge) void deleteChallenge(challenge.id);
+                                setShreddingId(null);
+                              }}
+                            />
                             <div className="p-4 flex items-center justify-between gap-3">
                               <div className="flex items-center gap-4 flex-1">
                                 <button
@@ -662,10 +683,11 @@ export function SkillTracker({ challenges: challengesByAI = [] }: SkillTrackerPr
                                         <p className="text-xs font-black uppercase tracking-widest text-red-500 mb-3">Delete Permanently?</p>
                                         <div className="flex gap-2 w-full max-w-[200px]">
                                           <button
-                                            onClick={async (e) => {
+                                            onClick={(e) => {
                                               e.stopPropagation();
-                                              if (deleteChallenge) await deleteChallenge(challenge.id);
+                                              // Trigger the shred animation; actual delete fires on its completion.
                                               setConfirmDeleteId(null);
+                                              setShreddingId(challenge.id);
                                             }}
                                             className="flex-1 bg-red-500 text-white text-[10px] font-black uppercase h-8 rounded-lg hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
                                           >
@@ -999,8 +1021,9 @@ export function SkillTracker({ challenges: challengesByAI = [] }: SkillTrackerPr
                                 </motion.div>
                               )}
                             </AnimatePresence>
-                          </div>
-                        ))}
+                          </motion.div>
+                          );
+                        })}
                       </div>
 
                       {/* AI Coaching Panel — bottom of track */}

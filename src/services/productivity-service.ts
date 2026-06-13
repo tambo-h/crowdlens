@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { generatePersonalizedData, generateChallengeDetails, generateTrackCoachReview } from "./ai-service";
 import { awardXP, syncLeaderboard } from "./gamification-service";
 import type { XPAction } from "./gamification-config";
+import { checkLimit } from "./limits-config";
 
 /**
  * Fire-and-forget XP award. Never throws.
@@ -80,6 +81,7 @@ const getKeys = (userId: string) => ({
   is_seeded: `is_seeded:${userId}`,
   setup_draft: `setup_draft:${userId}`,
   track_deadline: `track_deadline:${userId}`,
+  sticky_notes: `stickynotes:${userId}`,
   rate_limit: `rate_limit:${userId}:${new Date().toISOString().split('T')[0]}`,
 });
 
@@ -221,7 +223,9 @@ export async function toggleChallenge(userId: string, input: { challengeId: stri
     if (xpResult) void sync(userId);
   }
 
-  revalidatePath("/");
+  // NOTE: intentionally NO revalidatePath here. The UI reads challenges
+  // client-side via context with optimistic updates, so revalidating the
+  // route only triggers a disruptive full RSC refresh (jittery checkoff).
   return { success: true, xp: xpResult };
 }
 
@@ -298,6 +302,10 @@ export async function saveChallenge(userId: string, challenge: Omit<Challenge, "
   const { userId: actualUserId, input: actualChallenge } = normalizeArgs(userId, challenge);
   const keys = getKeys(actualUserId);
   const challenges = await getChallenges(actualUserId);
+  const limit = await checkLimit(challenges.length, "skills");
+  if (!limit.allowed) {
+    return { success: false, limitReached: true, message: limit.message } as any;
+  }
   const newChallenge: Challenge = {
     ...actualChallenge,
     id: `c_${Date.now()}`,
@@ -317,9 +325,13 @@ export async function saveChallenge(userId: string, challenge: Omit<Challenge, "
 export async function batchSaveChallenges(userId: string, challengesToSave: Omit<Challenge, "id">[] = []): Promise<any> {
   const keys = getKeys(userId);
   const existing = await getChallenges(userId);
+  // Enforce the skills cap — only accept as many as there are free slots.
+  const limit = await checkLimit(existing.length, "skills");
+  const toSave = (challengesToSave || []).slice(0, limit.remaining);
+  const clamped = (challengesToSave || []).length - toSave.length;
   // Use a timestamp-based base order so new challenges always have higher orders than existing ones
   const orderBase = existing.length > 0 ? Math.max(...existing.map(c => c.order)) + 1 : 0;
-  const newChallenges: Challenge[] = (challengesToSave || []).map((c, i) => ({
+  const newChallenges: Challenge[] = toSave.map((c, i) => ({
     ...c,
     id: `ac_${Date.now()}_${i}`,
     completed: false,
@@ -330,7 +342,7 @@ export async function batchSaveChallenges(userId: string, challengesToSave: Omit
   // Append new challenges after existing ones
   await redis.set(keys.skills, [...existing, ...newChallenges]);
   revalidatePath("/");
-  return { success: true, count: newChallenges.length };
+  return { success: true, count: newChallenges.length, clamped, limit: limit.limit };
 }
 
 /**
@@ -385,7 +397,7 @@ export async function deleteChallenge(userId: string, challengeId: string): Prom
   const challenges = await getChallenges(userId);
   const filtered = challenges.filter(c => c.id !== challengeId);
   await redis.set(keys.skills, filtered);
-  revalidatePath("/");
+  // No revalidatePath — client context refreshes; keeps the shred animation smooth.
   return { success: true };
 }
 
@@ -413,6 +425,8 @@ export async function getSavedLinks(userId: string, input: { limit?: number } = 
 export async function saveLink(userId: string, input: { url: string, title: string, tags: string[], notes?: string, role?: string }): Promise<any> {
   const keys = getKeys(userId);
   const links = await redis.get<any[]>(keys.links) || [];
+  const limit = await checkLimit(links.length, "links");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
   const newLink = { ...input, id: `l_${Date.now()}`, savedAt: new Date().toISOString() };
   await redis.set(keys.links, [newLink, ...links]);
   safeAwardXP(userId, "link_saved", { title: input.title });
@@ -490,6 +504,8 @@ export async function getCustomQuotes(userId: string) {
 export async function saveQuote(userId: string, input: { text: string, author: string, category: string }) {
   const keys = getKeys(userId);
   const customQuotes = await redis.get<any[]>(keys.quotes) || [];
+  const limit = await checkLimit(customQuotes.length, "customQuotes");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
   const newQuote = { ...input, id: `q_${Date.now()}` };
   await redis.set(keys.quotes, [newQuote, ...customQuotes]);
   safeAwardXP(userId, "quote_saved", { author: input.author });
@@ -509,6 +525,69 @@ export async function deleteQuote(userId: string, quoteId: string) {
   const items = await redis.get<any[]>(keys.quotes) || [];
   const filtered = items.filter(i => i.id !== quoteId);
   await redis.set(keys.quotes, filtered);
+  return { success: true };
+}
+
+/* --------------------------------------------------------------- Sticky Notes */
+
+export interface StickyNote {
+  id: string;
+  text: string;
+  color: string;
+  x: number;
+  y: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getStickyNotes(userId: string): Promise<StickyNote[]> {
+  const keys = getKeys(userId);
+  return await redis.get<StickyNote[]>(keys.sticky_notes) || [];
+}
+
+export async function saveStickyNote(
+  userId: string,
+  input: { text?: string; color?: string; x?: number; y?: number }
+): Promise<any> {
+  const keys = getKeys(userId);
+  const notes = await getStickyNotes(userId);
+  const limit = await checkLimit(notes.length, "stickyNotes");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
+  const now = new Date().toISOString();
+  const note: StickyNote = {
+    id: `sn_${Date.now()}`,
+    text: input.text ?? "",
+    color: input.color ?? "amber",
+    x: input.x ?? 24,
+    y: input.y ?? 24,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await redis.set(keys.sticky_notes, [note, ...notes]);
+  revalidatePath("/");
+  return note;
+}
+
+export async function updateStickyNote(
+  userId: string,
+  input: { id: string; text?: string; color?: string; x?: number; y?: number }
+): Promise<any> {
+  const keys = getKeys(userId);
+  const notes = await getStickyNotes(userId);
+  const updated = notes.map(n =>
+    n.id === input.id
+      ? { ...n, ...input, updatedAt: new Date().toISOString() }
+      : n
+  );
+  await redis.set(keys.sticky_notes, updated);
+  return { success: true };
+}
+
+export async function deleteStickyNote(userId: string, id: string): Promise<any> {
+  const keys = getKeys(userId);
+  const notes = await getStickyNotes(userId);
+  await redis.set(keys.sticky_notes, notes.filter(n => n.id !== id));
+  revalidatePath("/");
   return { success: true };
 }
 
@@ -542,6 +621,8 @@ export async function getDistractions(userId: string, input: any = {}) {
 export async function saveSnippet(userId: string, input: { title: string, code: string, language: string, tags?: string[] }) {
   const keys = getKeys(userId);
   const items = await redis.get<any[]>(keys.snippets) || [];
+  const limit = await checkLimit(items.length, "snippets");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
   const newItem = { ...input, id: `s_${Date.now()}`, savedAt: new Date().toISOString() };
   await redis.set(keys.snippets, [newItem, ...items]);
   safeAwardXP(userId, "snippet_saved", { title: input.title, language: input.language });
@@ -678,6 +759,13 @@ export async function setupPersonalizedWorkspace(userId: string, input: { skill:
       success: false,
       message: "### 🛑 Daily Limit Reached\n\nYou've reached your limit of 100 requests for today. Please wait 24 hours before setting up more tracks to ensure stability for all users."
     };
+  }
+
+  // 1b. Skills cap — block if the user is already at their challenge limit
+  const existingChallenges = await getChallenges(actualUserId);
+  const skillsLimit = await checkLimit(existingChallenges.length, "skills");
+  if (!skillsLimit.allowed) {
+    return { success: false, limitReached: true, message: skillsLimit.message };
   }
 
   // 2. Intent Filtering

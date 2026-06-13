@@ -37,7 +37,7 @@ const DEFAULT_LIMITS: Limits = {
   tracksPerDay: 100,
   links: 200,
   snippets: 100,
-  stickyNotes: 30,
+  stickyNotes: 10,
   customQuotes: 50,
 };
 

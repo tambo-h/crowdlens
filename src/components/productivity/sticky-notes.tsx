@@ -29,6 +29,11 @@ const COLORS: Record<string, string> = {
 };
 const COLOR_KEYS = Object.keys(COLORS);
 
+// Approximate footprint of a single note (w-48 = 192px wide, ~224px tall),
+// used to grow the canvas so notes never get clipped.
+const NOTE_W = 192;
+const NOTE_H = 224;
+
 export function StickyNotes() {
   const { userId } = useProductivity();
   const [notes, setNotes] = React.useState<StickyNote[]>([]);
@@ -47,16 +52,22 @@ export function StickyNotes() {
 
   const addNote = async () => {
     if (!userId) return;
-    const color = COLOR_KEYS[notes.length % COLOR_KEYS.length];
+    const i = notes.length;
+    const color = COLOR_KEYS[i % COLOR_KEYS.length];
+    // Lay new notes out in a tidy grid so they don't pile on top of each other.
+    const col = i % 4;
+    const row = Math.floor(i / 4);
     const res = await saveStickyNote(userId, {
       text: "",
       color,
-      x: 24 + (notes.length % 5) * 28,
-      y: 24 + (notes.length % 5) * 24,
+      x: 24 + col * (NOTE_W + 20),
+      y: 24 + row * (NOTE_H + 20),
     });
     if (res?.limitReached) {
-      setLimitMsg(res.message || "Sticky note limit reached.");
-      setTimeout(() => setLimitMsg(null), 4000);
+      setLimitMsg(
+        "🛑 Whoa there, note hoarder — are you actually making notes or just playing? You've maxed out at 10. Go delete some old ones, THEN come crawling back for more."
+      );
+      setTimeout(() => setLimitMsg(null), 6000);
       return;
     }
     setNotes((n) => [res, ...n]);
@@ -71,6 +82,13 @@ export function StickyNotes() {
     setNotes((n) => n.filter((note) => note.id !== id));
     if (userId) void deleteStickyNote(userId, id);
   };
+
+  // Grow the canvas vertically to contain every note (plus padding) so notes
+  // are never clipped — the board expands as more notes are added/dragged down.
+  const canvasHeight = React.useMemo(() => {
+    const maxBottom = notes.reduce((m, n) => Math.max(m, n.y + NOTE_H), 0);
+    return Math.max(460, maxBottom + 48);
+  }, [notes]);
 
   return (
     <div className="w-full max-w-6xl mx-auto">
@@ -104,17 +122,18 @@ export function StickyNotes() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="mb-4 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-bold"
+            className="mb-4 px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-bold leading-relaxed"
           >
-            🛑 {limitMsg}
+            {limitMsg}
           </motion.div>
         )}
       </AnimatePresence>
 
       <div
         ref={boardRef}
-        className="relative h-[70vh] min-h-[460px] rounded-[2rem] border border-dashed border-border bg-muted/20 overflow-hidden"
+        className="relative rounded-[2rem] border border-dashed border-border bg-muted/20 transition-[height] duration-300"
         style={{
+          height: canvasHeight,
           backgroundImage:
             "radial-gradient(circle, rgba(120,120,120,0.12) 1px, transparent 1px)",
           backgroundSize: "22px 22px",

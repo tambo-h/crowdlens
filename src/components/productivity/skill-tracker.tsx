@@ -195,7 +195,7 @@ export function SkillTracker({ challenges: challengesByAI = [] }: SkillTrackerPr
   const handleSetExpandedId = (id: string | null) => {
     // If expanding, save the scroll position before setting expandedId
     if (id) {
-      const container = document.getElementById("main-scroll-container");
+      const container = document.getElementById("main-scroll");
       if (container) {
         sessionStorage.setItem("taskstack_scroll_top", container.scrollTop.toString());
       }
@@ -216,7 +216,7 @@ export function SkillTracker({ challenges: challengesByAI = [] }: SkillTrackerPr
     if (savedId) {
       // Use small delays to wait for layout shifts to complete
       setTimeout(() => {
-        const container = document.getElementById("main-scroll-container");
+        const container = document.getElementById("main-scroll");
         const el = document.querySelector(`[data-task-id="${savedId}"]`);
         
         if (container && savedScroll) {

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 
 import { Challenge, getChallenges, toggleChallenge as toggleChallengeService, saveChallenge as saveChallengeService, startPomodoroSession as startPomodoroService, seedProductivityData, getEnergyData, logEnergyLevel as logEnergyService, expandChallenge as expandChallengeService, checkUserExistence, UserPersona } from "@/services/productivity-service";
 
@@ -416,10 +416,19 @@ export function ProductivityProvider({ children }: { children: React.ReactNode }
         triggerCreativeRefresh();
     };
 
+    // Show the full-screen loading state only on the very first load for a user.
+    // Subsequent refreshes (triggered by creativeRefreshTrigger after a toggle,
+    // save, etc.) run in the BACKGROUND so the skills list never unmounts —
+    // otherwise the list remounts, scroll jumps to top, and entrance animations
+    // replay (the "jittery checkoff" bug).
+    const initialChallengeLoadDone = useRef(false);
     useEffect(() => {
         if (userId) {
-            refreshChallenges();
+            refreshChallenges(initialChallengeLoadDone.current);
             refreshCurrentEnergy();
+            initialChallengeLoadDone.current = true;
+        } else {
+            initialChallengeLoadDone.current = false;
         }
     }, [refreshChallenges, refreshCurrentEnergy, creativeRefreshTrigger, userId]);
 

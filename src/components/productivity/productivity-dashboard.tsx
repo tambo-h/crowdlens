@@ -41,6 +41,7 @@ import { ShieldCheck, Sparkles, ArrowRight, TrendingUp, Zap, Target, Clock, Life
 import { cn } from "@/lib/utils";
 import { ContextHelp } from "@/components/ui/context-help";
 import { LevelBadge } from "@/components/productivity/level-badge";
+import { getDailyVibe } from "@/lib/daily-vibes";
 
 export function ProductivityDashboard({
   userName: initialUserName,
@@ -306,45 +307,28 @@ export function ProductivityDashboard({
 
             <div className="relative z-10 max-w-2xl">
               {(() => {
-                const day = currentTime.getDay();
-                const isWeekend = day === 0 || day === 6;
-                const dailyQuotes = [
-                  { text: "Rest is not idleness, and to lie sometimes on the grass under trees... is by no means a waste of time.", author: "John Lubbock" }, // Sun
-                  { text: "The secret of getting ahead is getting started.", author: "Mark Twain" }, // Mon
-                  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" }, // Tue
-                  { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" }, // Wed
-                  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" }, // Thu
-                  { text: "It always seems impossible until it's done.", author: "Nelson Mandela" }, // Fri
-                  { text: "The weekend is a time to reconnect with your soul and recharge your vision.", author: "Inspiration" } // Sat
-                ];
-
+                const vibe = getDailyVibe(currentTime);
                 return (
                   <>
                     <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary mb-6 flex items-center gap-3">
                       <div className="w-10 h-px bg-primary/30" />
-                      {isWeekend ? "Weekend Reflection" : "Daily Wisdom"}
+                      <span aria-hidden>{vibe.emoji}</span>
+                      {vibe.label}
                     </h2>
 
-                    {isWeekend ? (
-                      <div className="space-y-6">
-                        <p className="text-2xl md:text-3xl font-black text-foreground leading-[1.1] tracking-tight">
-                          I see you are working through the weekend. You must be working extremely hard, but remember to breathe.
-                        </p>
-                        <p className="text-muted-foreground text-sm md:text-base leading-relaxed font-medium bg-primary/5 p-6 rounded-2xl border-l-4 border-primary">
-                          Work can wait, but your time cannot. Every week you spend grinding away now, you might regret at 60 if you didn't enjoy the journey.
+                    <div className="space-y-6">
+                      <p className="text-2xl md:text-3xl font-black text-foreground leading-[1.1] tracking-tight">
+                        {vibe.headline}
+                      </p>
+                      <p className="text-muted-foreground text-sm md:text-base leading-relaxed font-medium bg-primary/5 p-6 rounded-2xl border-l-4 border-primary">
+                        {vibe.body}
+                        {vibe.cta && (
                           <span className="block mt-3 text-foreground font-bold">
-                            If you're working today, let it be for upskilling and personal growth—not just for others. Invest in yourself.
+                            {vibe.cta}
                           </span>
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <p className="text-3xl md:text-5xl font-black text-foreground leading-none tracking-tighter mb-4">
-                          "{dailyQuotes[day].text}"
-                        </p>
-                        <p className="text-primary font-black uppercase tracking-widest text-xs">— {dailyQuotes[day].author}</p>
-                      </div>
-                    )}
+                        )}
+                      </p>
+                    </div>
                   </>
                 );
               })()}

@@ -1,16 +1,21 @@
 /**
  * @file greeting-config.ts
- * @description Config for the dashboard greeting. When a user is slacking
- * (lots of open challenges, very few finished), we strike through the polite
- * greeting and throw a dramatic, savage line instead. Tweak the threshold and
- * the roast lines below.
+ * @description Config for the dashboard greeting. When a user has been sitting
+ * on their challenges for a while WITHOUT finishing a single one, we strike
+ * through the polite greeting and throw a dramatic, savage line instead.
+ *
+ * Rules (tweak via GREETING_CONFIG):
+ *  - Finish even ONE challenge → always greeted nicely (no roast).
+ *  - Brand-new users get a grace period — no roast until their tasks have
+ *    aged past `graceHours`, so first-timers are never insulted on day one.
+ *  - Only judged once they have at least `minChallenges` challenges.
  */
 
 export const GREETING_CONFIG = {
   /** Only judge once the user has at least this many challenges. */
   minChallenges: 4,
-  /** Below this completion ratio (0–1) the user is officially "lazy". */
-  lazyRatio: 0.2,
+  /** Grace window (hours) after a user's first task before roasting kicks in. */
+  graceHours: 24,
 };
 
 /**
@@ -35,15 +40,48 @@ export interface GreetingState {
 }
 
 /**
- * Decide whether to greet politely or roast the user, based on how many
- * challenges they've finished. Deterministic (no randomness) so the line is
- * stable across renders and SSR — it rotates by how much work is left.
+ * Extract the creation timestamp (ms epoch) embedded in a challenge id
+ * (e.g. "c_1718200000000" / "ac_1718200000000_3"). Returns null if absent.
  */
-export function getGreetingState(completed: number, total: number): GreetingState {
+function parseCreatedAt(id: string): number | null {
+  const m = id?.match(/(\d{13})/);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+/**
+ * Oldest challenge creation time across the list, or null if none parseable.
+ */
+export function oldestChallengeTimestamp(challenges: { id: string }[]): number | null {
+  return challenges.reduce<number | null>((min, c) => {
+    const t = parseCreatedAt(c.id);
+    if (t === null) return min;
+    return min === null || t < min ? t : min;
+  }, null);
+}
+
+/**
+ * Decide whether to greet politely or roast the user.
+ *
+ * @param completed       number of fully-completed challenges
+ * @param total           total number of challenges
+ * @param oldestCreatedAt ms epoch of the user's first challenge (for grace)
+ * @param now             current ms epoch
+ */
+export function getGreetingState(
+  completed: number,
+  total: number,
+  oldestCreatedAt: number | null,
+  now: number
+): GreetingState {
+  // Finished at least one challenge → always be kind.
+  if (completed >= 1) return { lazy: false };
+  // Not enough to judge yet.
   if (total < GREETING_CONFIG.minChallenges) return { lazy: false };
-  const ratio = completed / total;
-  if (ratio >= GREETING_CONFIG.lazyRatio) return { lazy: false };
-  const remaining = total - completed;
-  const roast = SAVAGE_GREETINGS[remaining % SAVAGE_GREETINGS.length];
+  // Grace period — never roast a first-timer whose tasks are still fresh.
+  if (oldestCreatedAt === null) return { lazy: false };
+  const ageHours = (now - oldestCreatedAt) / 3_600_000;
+  if (ageHours < GREETING_CONFIG.graceHours) return { lazy: false };
+  // Officially lazy. Rotate the roast deterministically (no randomness → SSR-safe).
+  const roast = SAVAGE_GREETINGS[total % SAVAGE_GREETINGS.length];
   return { lazy: true, roast };
 }

@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 import { ContextHelp } from "@/components/ui/context-help";
 import { LevelBadge } from "@/components/productivity/level-badge";
 import { getDailyVibe } from "@/lib/daily-vibes";
-import { getGreetingState } from "@/lib/greeting-config";
+import { getGreetingState, oldestChallengeTimestamp } from "@/lib/greeting-config";
 
 export function ProductivityDashboard({
   userName: initialUserName,
@@ -89,10 +89,17 @@ export function ProductivityDashboard({
 
   const userName = googleProfile?.name || persona?.name || dashboardData.userName || initialUserName || "User";
 
-  // Roast the user (strikethrough greeting + savage line) when they've barely
-  // finished any of their challenges. Uses the full challenge list, not just today.
+  // Roast the user (strikethrough greeting + savage line) only once they've sat
+  // on aged challenges WITHOUT finishing a single one. First-timers (fresh tasks)
+  // and anyone who's completed ≥1 challenge are greeted kindly.
   const completedChallenges = challenges.filter(c => c.completed).length;
-  const greetingState = getGreetingState(completedChallenges, challenges.length);
+  const oldestChallengeAt = oldestChallengeTimestamp(challenges);
+  const greetingState = getGreetingState(
+    completedChallenges,
+    challenges.length,
+    oldestChallengeAt,
+    currentTime.getTime()
+  );
 
   // iOS home-screen feel: icons/cards "open" by scaling up from their own
   // origin with a springy overshoot, staggered like apps launching.

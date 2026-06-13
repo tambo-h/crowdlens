@@ -6,6 +6,7 @@ import { Copy, Check, LogOut, User, Key, ChevronDown, Chrome, Palette, Brain } f
 import { useProductivity, THEMES } from "@/context/productivity-context";
 import { cn } from "@/lib/utils";
 import { PERSONALITY_META } from "@/lib/personalities";
+import { CreatorLinks } from "@/components/productivity/creator-links";
 
 export function ProfileMenu() {
     const { userId, setUserId, googleProfile, isGoogleUser, googleLogout, setIsOnboardingOpen, theme, setTheme, persona, savePersona } = useProductivity();
@@ -235,6 +236,9 @@ export function ProfileMenu() {
                                     {isGoogleUser ? "Sign Out" : "Logout Session"}
                                 </button>
                             </div>
+
+                            {/* Creator links + bot-safe email */}
+                            <CreatorLinks />
                         </motion.div>
                     </>
                 )}

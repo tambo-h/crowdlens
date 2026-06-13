@@ -42,6 +42,7 @@ import { cn } from "@/lib/utils";
 import { ContextHelp } from "@/components/ui/context-help";
 import { LevelBadge } from "@/components/productivity/level-badge";
 import { getDailyVibe } from "@/lib/daily-vibes";
+import { getGreetingState } from "@/lib/greeting-config";
 
 export function ProductivityDashboard({
   userName: initialUserName,
@@ -88,6 +89,11 @@ export function ProductivityDashboard({
 
   const userName = googleProfile?.name || persona?.name || dashboardData.userName || initialUserName || "User";
 
+  // Roast the user (strikethrough greeting + savage line) when they've barely
+  // finished any of their challenges. Uses the full challenge list, not just today.
+  const completedChallenges = challenges.filter(c => c.completed).length;
+  const greetingState = getGreetingState(completedChallenges, challenges.length);
+
   // iOS home-screen feel: icons/cards "open" by scaling up from their own
   // origin with a springy overshoot, staggered like apps launching.
   const containerVariants = {
@@ -130,7 +136,25 @@ export function ProductivityDashboard({
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
               >
-                {getGreeting()}{userName ? `, ${userName}` : ""}! <span className="inline-block animate-bounce-slow">✨</span>
+                {greetingState.lazy ? (
+                  <>
+                    <span className="line-through text-muted-foreground/50 decoration-rose-500 decoration-4">
+                      {getGreeting()}{userName ? `, ${userName}` : ""}!
+                    </span>
+                    <motion.span
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.35, duration: 0.5 }}
+                      className="block mt-2 text-2xl md:text-4xl text-rose-500 leading-tight"
+                    >
+                      {greetingState.roast} 🎭
+                    </motion.span>
+                  </>
+                ) : (
+                  <>
+                    {getGreeting()}{userName ? `, ${userName}` : ""}! <span className="inline-block animate-bounce-slow">✨</span>
+                  </>
+                )}
               </motion.h1>
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 text-muted-foreground">

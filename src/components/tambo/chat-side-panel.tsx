@@ -51,15 +51,16 @@ export function ChatSidePanel() {
             <AnimatePresence mode="wait">
                 {isChatOpen && (
                     <motion.div
-                        initial={{ opacity: 0, x: "20%", scale: 0.95, filter: "blur(20px)" }}
+                        initial={{ opacity: 0, rotateY: -95, scale: 0.92, filter: "blur(14px)" }}
                         animate={{
                             opacity: 1,
-                            x: 0,
+                            rotateY: 0,
                             scale: 1,
                             filter: "blur(0px)",
                         }}
-                        exit={{ opacity: 0, x: "20%", scale: 0.95, filter: "blur(20px)" }}
-                        transition={{ type: "spring", stiffness: 200, damping: 25 }}
+                        exit={{ opacity: 0, rotateY: 95, scale: 0.92, filter: "blur(14px)" }}
+                        // 3D door-swing: the panel swivels open on its right-edge hinge.
+                        transition={{ type: "spring", stiffness: 260, damping: 22, mass: 0.9 }}
                         className={cn(
                             "fixed flex flex-col glass-panel border border-border/50 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.1)] dark:shadow-[0_50px_100px_-20px_rgba(0,0,0,0.5)] pointer-events-auto origin-right overflow-hidden",
                             isFullscreen
@@ -68,7 +69,8 @@ export function ChatSidePanel() {
                         )}
                         style={{
                             width: isFullscreen ? undefined : (typeof window !== 'undefined' && window.innerWidth >= 768 ? Math.max(350, Math.min(panelWidth, 850)) : undefined),
-                            direction: "rtl"
+                            direction: "rtl",
+                            transformPerspective: 1400
                         }}
                     >
                         <div style={{ direction: "ltr" }} className="w-full h-full flex flex-col overflow-hidden relative">

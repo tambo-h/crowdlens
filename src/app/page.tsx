@@ -226,9 +226,10 @@ function HomeContent() {
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
+    // Skills Track is the core of the app — keep it second, right under Dashboard.
+    { id: "skills", label: "Skills Track", icon: <CheckSquare className="w-4 h-4" /> },
     { id: "journey", label: "Level Journey", icon: <Crown className="w-4 h-4" /> },
     { id: "pomodoro", label: "Pomodoro", icon: <Timer className="w-4 h-4" /> },
-    { id: "skills", label: "Skills Track", icon: <CheckSquare className="w-4 h-4" /> },
     { id: "links", label: "Links", icon: <LinkIcon className="w-4 h-4" /> },
     { id: "inspiration", label: "Inspiration", icon: <Lightbulb className="w-4 h-4" /> },
     { id: "rules", label: "Rules", icon: <BookOpen className="w-4 h-4" /> },
@@ -250,9 +251,9 @@ function HomeContent() {
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-card/95 backdrop-blur-xl border-t border-border flex items-center justify-around h-16 px-2 safe-area-bottom">
         {[
           { id: "dashboard", icon: <LayoutDashboard className="w-5 h-5" />, label: "Home" },
+          { id: "skills", icon: <CheckSquare className="w-5 h-5" />, label: "Skills" },
           { id: "journey", icon: <Crown className="w-5 h-5" />, label: "Level" },
           { id: "pomodoro", icon: <Timer className="w-5 h-5" />, label: "Focus" },
-          { id: "skills", icon: <CheckSquare className="w-5 h-5" />, label: "Skills" },
           { id: "links", icon: <LinkIcon className="w-5 h-5" />, label: "Links" },
         ].map(item => (
           <button

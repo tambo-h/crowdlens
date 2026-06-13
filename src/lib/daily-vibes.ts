@@ -63,7 +63,7 @@ export const DAILY_VIBES: Record<number, DailyVibe> = {
   6: {
     label: "Saturday Recharge",
     emoji: "🌿",
-    headline: "Saturday is for you — recharge without the guilt.",
+    headline: "Saturday is for you, recharge without the guilt.",
     body: "Work can wait, but your time cannot. Rest is productive. If you do work today, let it be for your own growth — not just for others.",
     cta: "Invest in yourself today. Future-you will thank you.",
   },

@@ -555,7 +555,7 @@ const TamboProviderWithContext = () => {
     // All tools that take (userId, input) should be wrapped
     const userIdTools = [
       "getProductivityDashboard", "getChallenges", "getSavedLinks", "getInspirationalQuote",
-      "getPomodoroStats", "startPomodoroSession", "toggleChallenge", "saveChallenge", "deleteChallenge",
+      "getPomodoroStats", "startPomodoroSession", "toggleChallenge", "saveChallenge",
       "saveLink", "updateLink", "deleteLink", "logDistraction", "getDistractions",
       "saveSnippet", "getSnippets", "updateSnippet", "deleteSnippet", "saveStandupEntry",
       "logEnergyLevel", "getEnergyData", "saveWeeklyReview", "getWeeklyReviews",

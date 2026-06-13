@@ -40,7 +40,6 @@ import {
   startPomodoroSession,
   toggleChallenge,
   saveChallenge,
-  deleteChallenge,
   saveLink,
   updateLink,
   deleteLink,
@@ -66,7 +65,6 @@ import {
   setupPersonalizedWorkspace,
   addChallengeStep,
   updateChallengeStep,
-  deleteChallengeStep,
   expandChallenge,
 } from "@/services/productivity-service";
 import { getUserStats, getGlobalLeaderboard } from "@/services/gamification-service";
@@ -141,14 +139,11 @@ export const tools: TamboTool[] = [
     inputSchema: z.object({ title: z.string(), role: z.string(), steps: z.array(z.object({ title: z.string() })).optional() }),
     outputSchema: z.any(),
   },
-  
-  {
-    name: "deleteChallenge",
-    description: "Delete a skill challenge.",
-    tool: deleteChallenge as any,
-    inputSchema: z.object({ challengeId: z.string() }),
-    outputSchema: z.any(),
-  },
+
+  // NOTE: deleteChallenge / deleteChallengeStep are intentionally NOT exposed to
+  // the AI agent. Deleting a user's skills is destructive and must be
+  // user-initiated through the UI (with its confirm dialog) — the agent should
+  // never auto-delete challenges to "make room" or because its persona changed.
   {
     name: "expandChallenge",
     description: "Expand a challenge using AI to generate detailed steps and resources.",
@@ -309,13 +304,7 @@ CRITICAL RULES:
     inputSchema: z.object({ challengeId: z.string(), stepId: z.string(), title: z.string() }),
     outputSchema: z.any(),
   },
-  {
-    name: "deleteChallengeStep",
-    description: "Delete a specific step/sub-task from a challenge.",
-    tool: deleteChallengeStep as any,
-    inputSchema: z.object({ challengeId: z.string(), stepId: z.string() }),
-    outputSchema: z.any(),
-  },
+  // deleteChallengeStep intentionally omitted — destructive, user-initiated only.
   // Gamification
   {
     name: "getGamificationStats",

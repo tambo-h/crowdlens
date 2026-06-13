@@ -14,7 +14,7 @@
 import { redis } from "@/lib/upstash";
 
 export interface Limits {
-  /** Max skill challenges a single user may keep at once. */
+  /** Max skill tracks (distinct roles) a single user may keep at once. */
   skills: number;
   /** Max chat messages a user may send per day. */
   chatsPerDay: number;
@@ -78,7 +78,7 @@ export interface LimitCheck {
 }
 
 const LABELS: Record<keyof Limits, string> = {
-  skills: "skill challenges",
+  skills: "skill tracks",
   chatsPerDay: "chat messages today",
   tracksPerDay: "track setups today",
   links: "saved links",

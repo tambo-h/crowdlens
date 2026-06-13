@@ -86,6 +86,15 @@ const getKeys = (userId: string) => ({
 });
 
 /**
+ * A "skill" in the UI is a TRACK (a distinct role), not an individual
+ * challenge. The skills limit caps how many tracks a user can have, so we
+ * count distinct roles — not the total number of challenges.
+ */
+function distinctRoles(challenges: { role?: string }[]): Set<string> {
+  return new Set(challenges.map(c => c.role || "General"));
+}
+
+/**
  * Normalizes arguments for functions that can be called either as:
  * 1. (userId: string, input: T)
  * 2. (input: T & { userId: string }) 
@@ -302,9 +311,14 @@ export async function saveChallenge(userId: string, challenge: Omit<Challenge, "
   const { userId: actualUserId, input: actualChallenge } = normalizeArgs(userId, challenge);
   const keys = getKeys(actualUserId);
   const challenges = await getChallenges(actualUserId);
-  const limit = await checkLimit(challenges.length, "skills");
-  if (!limit.allowed) {
-    return { success: false, limitReached: true, message: limit.message } as any;
+  // Only count this against the tracks cap if it introduces a NEW track (role).
+  const roles = distinctRoles(challenges);
+  const isNewRole = !roles.has(actualChallenge.role || "General");
+  if (isNewRole) {
+    const limit = await checkLimit(roles.size, "skills");
+    if (!limit.allowed) {
+      return { success: false, limitReached: true, message: limit.message } as any;
+    }
   }
   const newChallenge: Challenge = {
     ...actualChallenge,
@@ -325,10 +339,9 @@ export async function saveChallenge(userId: string, challenge: Omit<Challenge, "
 export async function batchSaveChallenges(userId: string, challengesToSave: Omit<Challenge, "id">[] = []): Promise<any> {
   const keys = getKeys(userId);
   const existing = await getChallenges(userId);
-  // Enforce the skills cap — only accept as many as there are free slots.
-  const limit = await checkLimit(existing.length, "skills");
-  const toSave = (challengesToSave || []).slice(0, limit.remaining);
-  const clamped = (challengesToSave || []).length - toSave.length;
+  // No per-challenge cap here — the tracks limit is enforced in
+  // setupPersonalizedWorkspace. A batch is all the challenges for one track.
+  const toSave = challengesToSave || [];
   // Use a timestamp-based base order so new challenges always have higher orders than existing ones
   const orderBase = existing.length > 0 ? Math.max(...existing.map(c => c.order)) + 1 : 0;
   const newChallenges: Challenge[] = toSave.map((c, i) => ({
@@ -342,7 +355,7 @@ export async function batchSaveChallenges(userId: string, challengesToSave: Omit
   // Append new challenges after existing ones
   await redis.set(keys.skills, [...existing, ...newChallenges]);
   revalidatePath("/");
-  return { success: true, count: newChallenges.length, clamped, limit: limit.limit };
+  return { success: true, count: newChallenges.length };
 }
 
 /**
@@ -761,11 +774,16 @@ export async function setupPersonalizedWorkspace(userId: string, input: { skill:
     };
   }
 
-  // 1b. Skills cap — block if the user is already at their challenge limit
+  // 1b. Tracks cap — count distinct tracks (roles), not challenges. Only block
+  // when this would create a NEW track beyond the limit; re-running an existing
+  // track is always allowed.
   const existingChallenges = await getChallenges(actualUserId);
-  const skillsLimit = await checkLimit(existingChallenges.length, "skills");
-  if (!skillsLimit.allowed) {
-    return { success: false, limitReached: true, message: skillsLimit.message };
+  const existingRoles = distinctRoles(existingChallenges);
+  if (!existingRoles.has(actualInput.skill)) {
+    const skillsLimit = await checkLimit(existingRoles.size, "skills");
+    if (!skillsLimit.allowed) {
+      return { success: false, limitReached: true, message: skillsLimit.message };
+    }
   }
 
   // 2. Intent Filtering

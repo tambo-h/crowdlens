@@ -26,7 +26,6 @@ import {
   Lightbulb,
   BookOpen,
   Search,
-  Bell,
   Settings,
   AlertOctagon,
   FileCode,
@@ -54,6 +53,7 @@ import { StyledEnergyMapper } from "@/components/productivity/creative/energy-ma
 import { StyledWeeklyReview } from "@/components/productivity/creative/weekly-review/styled-review";
 
 import { StickyNotes } from "@/components/productivity/sticky-notes";
+import { NotificationBell } from "@/components/productivity/notification-bell";
 import { Onboarding } from "@/components/auth/onboarding";
 import { ProfileMenu } from "@/components/auth/profile-menu";
 import { QuickSearch } from "@/components/productivity/quick-search";
@@ -423,9 +423,7 @@ function HomeContent() {
                 <span className="sm:hidden">{currentEnergy}/10</span>
               </div>
             )}
-            <button className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-full transition-all">
-              <Bell className="w-5 h-5" />
-            </button>
+            <NotificationBell />
              <div className="hidden md:block">
               <ThemePicker />
             </div>

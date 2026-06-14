@@ -18,6 +18,12 @@ export interface PersonalityMeta {
 }
 
 export const PERSONALITY_META: Record<string, PersonalityMeta> = {
+    neutral: {
+        name: "Neutral & Helpful",
+        emoji: "🙂",
+        description: "Calm, professional, and straight to the point. No drama.",
+        assistantName: "AI Challenge Assistant",
+    },
     rude: {
         name: "Rude & Insulting",
         emoji: "🤬",

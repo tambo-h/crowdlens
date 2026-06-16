@@ -13,6 +13,7 @@ import { ProductivityRules } from "@/components/productivity/productivity-rules"
 import { ChatSidePanel } from "@/components/tambo/chat-side-panel";
 import { ProductivityProvider, useProductivity, THEMES } from "@/context/productivity-context";
 import { components, tools } from "@/lib/tambo";
+import { getChatPersonaContext } from "@/lib/personalities";
 import { TamboProvider } from "@tambo-ai/react";
 import { XPToastProvider } from "@/components/productivity/xp-toast";
 import { LevelBadge } from "@/components/productivity/level-badge";
@@ -547,7 +548,18 @@ function HomeContent() {
 
 
 const TamboProviderWithContext = () => {
-  const { triggerCreativeRefresh, userId, isProcessingAI, setIsProcessingAI, setLastSetupRole } = useProductivity();
+  const { triggerCreativeRefresh, userId, isProcessingAI, setIsProcessingAI, setLastSetupRole, persona } = useProductivity();
+
+  // Keep the latest persona in a ref so the (stable-identity) context helper
+  // below always reads the CURRENT mood at send time without re-registering.
+  const personaRef = React.useRef(persona);
+  personaRef.current = persona;
+
+  // Inject the selected personality into every chat message's additionalContext
+  // so the assistant's replies adopt the matching tone (rude, pirate, hype, ...).
+  const contextHelpers = React.useMemo(() => ({
+    personality: () => getChatPersonaContext(personaRef.current?.mood),
+  }), []);
 
   const augmentedTools = React.useMemo(() => tools.map(t => {
     // All tools that take (userId, input) should be wrapped
@@ -595,6 +607,7 @@ const TamboProviderWithContext = () => {
       apiKey={process.env.NEXT_PUBLIC_TAMBO_API_KEY!}
       components={components}
       tools={augmentedTools}
+      contextHelpers={contextHelpers}
       tamboUrl={process.env.NEXT_PUBLIC_TAMBO_URL}
     >
       <XPToastProvider>

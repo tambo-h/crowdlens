@@ -899,6 +899,78 @@ export async function seedProductivityData(userId: string) {
   await redis.del(keys.quotes);
   await redis.del(keys.practiced_rules);
 
+  // Seed predefined "Help me sleep 8 hours every night" skill track to demonstrate all app features
+  // for first-time users
+  const sleepChallenges = [
+    // 1. COMPLETED TASK (already checked off) - shows completion state
+    {
+      title: "example task which is already done",
+      completed: true,
+      steps: [],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 0,
+      completedAt: new Date(Date.now() - 86400000 * 7).toISOString(), // 7 days ago
+    },
+    // 2. OVERDUE TASK (fire effect) - demonstrates overdue warnings
+    {
+      title: "Set bedtime alarm for 10 PM",
+      completed: false,
+      steps: [],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 1,
+      deadline: new Date(Date.now() - 86400000 * 3).toISOString().split('T')[0], // 3 days ago (overdue)
+    },
+    // 3. TASK WITH STEPS (showing progress) - demonstrates step tracking
+    {
+      title: "Create consistent bedtime routine",
+      completed: false,
+      steps: [
+        { id: "s1", title: "Go to bed at same time each night", completed: true, deadline: new Date(Date.now() - 86400000 * 5).toISOString().split('T')[0] },
+        { id: "s2", title: "Create relaxing pre-sleep ritual (reading, meditation)", completed: true, deadline: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0] },
+        { id: "s3", title: "Turn off screens 1 hour before bed", completed: false, deadline: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0] }, // 2 days from now
+      ],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 2,
+      deadline: new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0], // 7 days from now
+    },
+    // 4. TASK WITH RESOURCES - demonstrates resource management
+    {
+      title: "Optimize sleep environment",
+      completed: false,
+      steps: [],
+      resources: [
+        { title: "Sleep Hygiene Guide", url: "https://example.com/sleep-hygiene", tags: ["health", "wellness"] },
+        { title: "Bedtime Routine Checklist", url: "https://example.com/bedtime-checklist", tags: ["checklist", "routine"] },
+      ],
+      role: "Help me sleep 8 hours every night",
+      order: 3,
+      deadline: new Date(Date.now() + 86400000 * 10).toISOString().split('T')[0], // 10 days from now
+    },
+    // 5. TASK WITH BOTH STEPS AND DEADLINE - combines multiple features
+    {
+      title: "Track sleep patterns",
+      completed: false,
+      steps: [
+        { id: "s1", title: "Log bedtime and wake time for 7 days", completed: false, deadline: new Date(Date.now() + 86400000).toISOString().split('T')[0] }, // tomorrow
+        { id: "s2", title: "Analyze sleep quality and adjust routine", completed: false, deadline: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0] }, // 3 days
+      ],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 4,
+      deadline: new Date(Date.now() + 86400000 * 14).toISOString().split('T')[0], // 2 weeks
+    },
+  ];
+
+  await batchSaveChallenges(userId, sleepChallenges);
+
+  // Set track-level deadline for the entire "Help me sleep 8 hours every night" track
+  const deadlines = await redis.get<Record<string, string>>(keys.track_deadline) || {};
+  deadlines["Help me sleep 8 hours every night"] = new Date(Date.now() + 86400000 * 30).toISOString().split('T')[0]; // 30 days from now
+  await redis.set(keys.track_deadline, deadlines);
+
   return { success: true };
 }
 

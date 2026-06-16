@@ -13,6 +13,7 @@ import { ProductivityRules } from "@/components/productivity/productivity-rules"
 import { ChatSidePanel } from "@/components/tambo/chat-side-panel";
 import { ProductivityProvider, useProductivity, THEMES } from "@/context/productivity-context";
 import { components, tools } from "@/lib/tambo";
+import { getChatPersonaContext } from "@/lib/personalities";
 import { TamboProvider } from "@tambo-ai/react";
 import { XPToastProvider } from "@/components/productivity/xp-toast";
 import { LevelBadge } from "@/components/productivity/level-badge";
@@ -26,7 +27,6 @@ import {
   Lightbulb,
   BookOpen,
   Search,
-  Bell,
   Settings,
   AlertOctagon,
   FileCode,
@@ -42,7 +42,8 @@ import {
   Crown,
   Mountain,
   Palette,
-  Check
+  Check,
+  StickyNote
 } from "lucide-react";
 
 // Creative tool imports
@@ -52,6 +53,8 @@ import { StyledStandupLog } from "@/components/productivity/creative/standup-log
 import { StyledEnergyMapper } from "@/components/productivity/creative/energy-mapper/styled-mapper";
 import { StyledWeeklyReview } from "@/components/productivity/creative/weekly-review/styled-review";
 
+import { StickyNotes } from "@/components/productivity/sticky-notes";
+import { NotificationBell } from "@/components/productivity/notification-bell";
 import { Onboarding } from "@/components/auth/onboarding";
 import { ProfileMenu } from "@/components/auth/profile-menu";
 import { QuickSearch } from "@/components/productivity/quick-search";
@@ -73,7 +76,7 @@ const GlobalLoadingOverlay = ({ isProcessingAI }: { isProcessingAI: boolean }) =
             <div className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
             <Loader2 className="w-4 h-4 text-primary animate-spin relative z-10" />
           </div>
-          <span className="text-[11px] font-black uppercase tracking-[0.2em] text-foreground/80">
+          <span className="text-[11px] font-black uppercase tracking-[0.2em] text-foreground/80 shimmer-text">
             AI is working…
           </span>
         </div>
@@ -174,7 +177,7 @@ function ThemePicker() {
 }
 
 function HomeContent() {
-  const { activeView, setActiveView, isChatOpen, setIsChatOpen, challenges, triggerCreativeRefresh, userId, currentEnergy, confirmState, closeConfirm, lastSetupRole, setLastSetupRole, isLoadingChallenges } = useProductivity();
+  const { activeView, setActiveView, isChatOpen, setIsChatOpen, challenges, triggerCreativeRefresh, userId, isAuthLoading, currentEnergy, confirmState, closeConfirm, lastSetupRole, setLastSetupRole, isLoadingChallenges } = useProductivity();
   const isLowEnergy = currentEnergy !== null && currentEnergy <= 3;
 
   const [showMobileMenu, setShowMobileMenu] = React.useState(false);
@@ -206,18 +209,32 @@ function HomeContent() {
 
 
 
+  if (isAuthLoading) {
+    return (
+      <div className="h-screen w-screen bg-slate-950 flex flex-col items-center justify-center gap-4 text-white font-sans">
+        <div className="relative">
+          <div className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
+          <Loader2 className="w-10 h-10 text-primary animate-spin relative z-10" />
+        </div>
+        <p className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground shimmer-text">Initializing TaskStack OS...</p>
+      </div>
+    );
+  }
+
   if (!userId) {
     return <Onboarding />;
   }
 
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
+    // Skills Track is the core of the app — keep it second, right under Dashboard.
+    { id: "skills", label: "Skills Track", icon: <CheckSquare className="w-4 h-4" /> },
     { id: "journey", label: "Level Journey", icon: <Crown className="w-4 h-4" /> },
     { id: "pomodoro", label: "Pomodoro", icon: <Timer className="w-4 h-4" /> },
-    { id: "skills", label: "Skills Track", icon: <CheckSquare className="w-4 h-4" /> },
     { id: "links", label: "Links", icon: <LinkIcon className="w-4 h-4" /> },
     { id: "inspiration", label: "Inspiration", icon: <Lightbulb className="w-4 h-4" /> },
     { id: "rules", label: "Rules", icon: <BookOpen className="w-4 h-4" /> },
+    { id: "sticky", label: "Sticky Notes", icon: <StickyNote className="w-4 h-4" /> },
     { separator: true },
     { id: "journal", label: "Distractions", icon: <AlertOctagon className="w-4 h-4" /> },
     { id: "snippets", label: "Snippets", icon: <FileCode className="w-4 h-4" /> },
@@ -235,9 +252,9 @@ function HomeContent() {
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-card/95 backdrop-blur-xl border-t border-border flex items-center justify-around h-16 px-2 safe-area-bottom">
         {[
           { id: "dashboard", icon: <LayoutDashboard className="w-5 h-5" />, label: "Home" },
+          { id: "skills", icon: <CheckSquare className="w-5 h-5" />, label: "Skills" },
           { id: "journey", icon: <Crown className="w-5 h-5" />, label: "Level" },
           { id: "pomodoro", icon: <Timer className="w-5 h-5" />, label: "Focus" },
-          { id: "skills", icon: <CheckSquare className="w-5 h-5" />, label: "Skills" },
           { id: "links", icon: <LinkIcon className="w-5 h-5" />, label: "Links" },
         ].map(item => (
           <button
@@ -407,10 +424,10 @@ function HomeContent() {
                 <span className="sm:hidden">{currentEnergy}/10</span>
               </div>
             )}
-            <button className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-full transition-all">
-              <Bell className="w-5 h-5" />
-            </button>
-            <ThemePicker />
+            <NotificationBell />
+             <div className="hidden md:block">
+              <ThemePicker />
+            </div>
             <ProfileMenu />
           </div>
         </header>
@@ -453,6 +470,8 @@ function HomeContent() {
               <ProductivityRules />
             </div>
           )}
+
+          {activeView === "sticky" && <StickyNotes />}
 
           {/* Creative Views */}
           {activeView === "journal" && <StyledDistractionJournal showAnalytics={false} />}
@@ -529,18 +548,29 @@ function HomeContent() {
 
 
 const TamboProviderWithContext = () => {
-  const { triggerCreativeRefresh, userId, isProcessingAI, setIsProcessingAI, setLastSetupRole } = useProductivity();
+  const { triggerCreativeRefresh, userId, isProcessingAI, setIsProcessingAI, setLastSetupRole, persona } = useProductivity();
+
+  // Keep the latest persona in a ref so the (stable-identity) context helper
+  // below always reads the CURRENT mood at send time without re-registering.
+  const personaRef = React.useRef(persona);
+  personaRef.current = persona;
+
+  // Inject the selected personality into every chat message's additionalContext
+  // so the assistant's replies adopt the matching tone (rude, pirate, hype, ...).
+  const contextHelpers = React.useMemo(() => ({
+    personality: () => getChatPersonaContext(personaRef.current?.mood),
+  }), []);
 
   const augmentedTools = React.useMemo(() => tools.map(t => {
     // All tools that take (userId, input) should be wrapped
     const userIdTools = [
       "getProductivityDashboard", "getChallenges", "getSavedLinks", "getInspirationalQuote",
-      "getPomodoroStats", "startPomodoroSession", "toggleChallenge", "saveChallenge", "deleteChallenge",
+      "getPomodoroStats", "startPomodoroSession", "toggleChallenge", "saveChallenge",
       "saveLink", "updateLink", "deleteLink", "logDistraction", "getDistractions",
       "saveSnippet", "getSnippets", "updateSnippet", "deleteSnippet", "saveStandupEntry",
       "logEnergyLevel", "getEnergyData", "saveWeeklyReview", "getWeeklyReviews",
       "togglePracticedRule", "saveQuote", "updateQuote", "deleteQuote",
-      "seedProductivityData", "setupPersonalizedWorkspace", "generateChallengeDetails",
+      "seedProductivityData", "setupPersonalizedWorkspace", "expandChallenge",
       "getGamificationStats", "getGlobalLeaderboard"
     ];
 
@@ -577,6 +607,7 @@ const TamboProviderWithContext = () => {
       apiKey={process.env.NEXT_PUBLIC_TAMBO_API_KEY!}
       components={components}
       tools={augmentedTools}
+      contextHelpers={contextHelpers}
       tamboUrl={process.env.NEXT_PUBLIC_TAMBO_URL}
     >
       <XPToastProvider>

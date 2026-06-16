@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Target, Search, Timer, Zap, ArrowRight, ArrowLeft, X, CheckCircle2, User, Palette } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useProductivity, THEMES } from "@/context/productivity-context";
+import { PERSONALITY_META } from "@/lib/personalities";
 
 const TUTORIAL_STEPS = [
   {
@@ -75,7 +76,8 @@ export function AppOnboarding() {
     gender: "",
     city: "",
     workDesignation: "",
-    interests: ""
+    interests: "",
+    mood: "rude"
   });
 
   useEffect(() => {
@@ -86,7 +88,8 @@ export function AppOnboarding() {
         gender: persona.gender || "",
         city: persona.city || "",
         workDesignation: persona.workDesignation || "",
-        interests: persona.interests || ""
+        interests: persona.interests || "",
+        mood: persona.mood || "rude"
       });
     }
   }, [persona]);
@@ -280,6 +283,44 @@ export function AppOnboarding() {
                           placeholder="e.g. Next.js, marathon training, photography, time management, slow productivity"
                           className="w-full px-4 py-2.5 bg-background/50 border border-border rounded-xl text-sm text-foreground placeholder-muted-foreground/60 focus:outline-none focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/10 transition-all resize-none"
                         />
+                      </div>
+
+                      {/* AI Companion Mood */}
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+                          AI Companion Personality
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {Object.entries(PERSONALITY_META).map(([key, p]) => {
+                            const isSelected = formData.mood === key;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => setFormData({ ...formData, mood: key })}
+                                className={cn(
+                                  "flex items-start gap-2.5 p-3 rounded-xl border text-left transition-all active:scale-95 group cursor-pointer",
+                                  isSelected
+                                    ? "border-emerald-500 bg-emerald-500/5 shadow-md shadow-emerald-500/5"
+                                    : "border-border hover:border-emerald-500/30 hover:bg-muted/10"
+                                )}
+                              >
+                                <span className="text-xl flex-shrink-0">{p.emoji}</span>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-black text-foreground group-hover:text-emerald-400 transition-colors flex items-center gap-1.5">
+                                    {p.name}
+                                    {key === "rude" && (
+                                      <span className="text-[8px] font-bold uppercase tracking-widest px-1 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                        Default
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[9px] text-muted-foreground line-clamp-2 mt-0.5 leading-normal">{p.description}</div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </form>

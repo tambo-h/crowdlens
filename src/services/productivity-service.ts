@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { generatePersonalizedData, generateChallengeDetails, generateTrackCoachReview } from "./ai-service";
 import { awardXP, syncLeaderboard } from "./gamification-service";
 import type { XPAction } from "./gamification-config";
+import { checkLimit } from "./limits-config";
 
 /**
  * Fire-and-forget XP award. Never throws.
@@ -80,8 +81,18 @@ const getKeys = (userId: string) => ({
   is_seeded: `is_seeded:${userId}`,
   setup_draft: `setup_draft:${userId}`,
   track_deadline: `track_deadline:${userId}`,
+  sticky_notes: `stickynotes:${userId}`,
   rate_limit: `rate_limit:${userId}:${new Date().toISOString().split('T')[0]}`,
 });
+
+/**
+ * A "skill" in the UI is a TRACK (a distinct role), not an individual
+ * challenge. The skills limit caps how many tracks a user can have, so we
+ * count distinct roles — not the total number of challenges.
+ */
+function distinctRoles(challenges: { role?: string }[]): Set<string> {
+  return new Set(challenges.map(c => c.role || "General"));
+}
 
 /**
  * Normalizes arguments for functions that can be called either as:
@@ -221,7 +232,9 @@ export async function toggleChallenge(userId: string, input: { challengeId: stri
     if (xpResult) void sync(userId);
   }
 
-  revalidatePath("/");
+  // NOTE: intentionally NO revalidatePath here. The UI reads challenges
+  // client-side via context with optimistic updates, so revalidating the
+  // route only triggers a disruptive full RSC refresh (jittery checkoff).
   return { success: true, xp: xpResult };
 }
 
@@ -298,6 +311,15 @@ export async function saveChallenge(userId: string, challenge: Omit<Challenge, "
   const { userId: actualUserId, input: actualChallenge } = normalizeArgs(userId, challenge);
   const keys = getKeys(actualUserId);
   const challenges = await getChallenges(actualUserId);
+  // Only count this against the tracks cap if it introduces a NEW track (role).
+  const roles = distinctRoles(challenges);
+  const isNewRole = !roles.has(actualChallenge.role || "General");
+  if (isNewRole) {
+    const limit = await checkLimit(roles.size, "skills");
+    if (!limit.allowed) {
+      return { success: false, limitReached: true, message: limit.message } as any;
+    }
+  }
   const newChallenge: Challenge = {
     ...actualChallenge,
     id: `c_${Date.now()}`,
@@ -317,9 +339,12 @@ export async function saveChallenge(userId: string, challenge: Omit<Challenge, "
 export async function batchSaveChallenges(userId: string, challengesToSave: Omit<Challenge, "id">[] = []): Promise<any> {
   const keys = getKeys(userId);
   const existing = await getChallenges(userId);
+  // No per-challenge cap here — the tracks limit is enforced in
+  // setupPersonalizedWorkspace. A batch is all the challenges for one track.
+  const toSave = challengesToSave || [];
   // Use a timestamp-based base order so new challenges always have higher orders than existing ones
   const orderBase = existing.length > 0 ? Math.max(...existing.map(c => c.order)) + 1 : 0;
-  const newChallenges: Challenge[] = (challengesToSave || []).map((c, i) => ({
+  const newChallenges: Challenge[] = toSave.map((c, i) => ({
     ...c,
     id: `ac_${Date.now()}_${i}`,
     completed: false,
@@ -385,7 +410,7 @@ export async function deleteChallenge(userId: string, challengeId: string): Prom
   const challenges = await getChallenges(userId);
   const filtered = challenges.filter(c => c.id !== challengeId);
   await redis.set(keys.skills, filtered);
-  revalidatePath("/");
+  // No revalidatePath — client context refreshes; keeps the shred animation smooth.
   return { success: true };
 }
 
@@ -413,6 +438,8 @@ export async function getSavedLinks(userId: string, input: { limit?: number } = 
 export async function saveLink(userId: string, input: { url: string, title: string, tags: string[], notes?: string, role?: string }): Promise<any> {
   const keys = getKeys(userId);
   const links = await redis.get<any[]>(keys.links) || [];
+  const limit = await checkLimit(links.length, "links");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
   const newLink = { ...input, id: `l_${Date.now()}`, savedAt: new Date().toISOString() };
   await redis.set(keys.links, [newLink, ...links]);
   safeAwardXP(userId, "link_saved", { title: input.title });
@@ -475,15 +502,23 @@ export async function getInspirationalQuote(userId: string, input: { category?: 
   const finalPool = filtered.length > 0 ? filtered : pool;
   const selected = finalPool[Math.floor(Math.random() * finalPool.length)];
   return {
+    id: selected.id || undefined,
     text: selected.text || (selected as any).quote,
     author: selected.author,
     category: selected.category
   };
 }
 
+export async function getCustomQuotes(userId: string) {
+  const keys = getKeys(userId);
+  return await redis.get<any[]>(keys.quotes) || [];
+}
+
 export async function saveQuote(userId: string, input: { text: string, author: string, category: string }) {
   const keys = getKeys(userId);
   const customQuotes = await redis.get<any[]>(keys.quotes) || [];
+  const limit = await checkLimit(customQuotes.length, "customQuotes");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
   const newQuote = { ...input, id: `q_${Date.now()}` };
   await redis.set(keys.quotes, [newQuote, ...customQuotes]);
   safeAwardXP(userId, "quote_saved", { author: input.author });
@@ -503,6 +538,69 @@ export async function deleteQuote(userId: string, quoteId: string) {
   const items = await redis.get<any[]>(keys.quotes) || [];
   const filtered = items.filter(i => i.id !== quoteId);
   await redis.set(keys.quotes, filtered);
+  return { success: true };
+}
+
+/* --------------------------------------------------------------- Sticky Notes */
+
+export interface StickyNote {
+  id: string;
+  text: string;
+  color: string;
+  x: number;
+  y: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getStickyNotes(userId: string): Promise<StickyNote[]> {
+  const keys = getKeys(userId);
+  return await redis.get<StickyNote[]>(keys.sticky_notes) || [];
+}
+
+export async function saveStickyNote(
+  userId: string,
+  input: { text?: string; color?: string; x?: number; y?: number }
+): Promise<any> {
+  const keys = getKeys(userId);
+  const notes = await getStickyNotes(userId);
+  const limit = await checkLimit(notes.length, "stickyNotes");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
+  const now = new Date().toISOString();
+  const note: StickyNote = {
+    id: `sn_${Date.now()}`,
+    text: input.text ?? "",
+    color: input.color ?? "amber",
+    x: input.x ?? 24,
+    y: input.y ?? 24,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await redis.set(keys.sticky_notes, [note, ...notes]);
+  revalidatePath("/");
+  return note;
+}
+
+export async function updateStickyNote(
+  userId: string,
+  input: { id: string; text?: string; color?: string; x?: number; y?: number }
+): Promise<any> {
+  const keys = getKeys(userId);
+  const notes = await getStickyNotes(userId);
+  const updated = notes.map(n =>
+    n.id === input.id
+      ? { ...n, ...input, updatedAt: new Date().toISOString() }
+      : n
+  );
+  await redis.set(keys.sticky_notes, updated);
+  return { success: true };
+}
+
+export async function deleteStickyNote(userId: string, id: string): Promise<any> {
+  const keys = getKeys(userId);
+  const notes = await getStickyNotes(userId);
+  await redis.set(keys.sticky_notes, notes.filter(n => n.id !== id));
+  revalidatePath("/");
   return { success: true };
 }
 
@@ -536,6 +634,8 @@ export async function getDistractions(userId: string, input: any = {}) {
 export async function saveSnippet(userId: string, input: { title: string, code: string, language: string, tags?: string[] }) {
   const keys = getKeys(userId);
   const items = await redis.get<any[]>(keys.snippets) || [];
+  const limit = await checkLimit(items.length, "snippets");
+  if (!limit.allowed) return { success: false, limitReached: true, message: limit.message };
   const newItem = { ...input, id: `s_${Date.now()}`, savedAt: new Date().toISOString() };
   await redis.set(keys.snippets, [newItem, ...items]);
   safeAwardXP(userId, "snippet_saved", { title: input.title, language: input.language });
@@ -674,6 +774,18 @@ export async function setupPersonalizedWorkspace(userId: string, input: { skill:
     };
   }
 
+  // 1b. Tracks cap — count distinct tracks (roles), not challenges. Only block
+  // when this would create a NEW track beyond the limit; re-running an existing
+  // track is always allowed.
+  const existingChallenges = await getChallenges(actualUserId);
+  const existingRoles = distinctRoles(existingChallenges);
+  if (!existingRoles.has(actualInput.skill)) {
+    const skillsLimit = await checkLimit(existingRoles.size, "skills");
+    if (!skillsLimit.allowed) {
+      return { success: false, limitReached: true, message: skillsLimit.message };
+    }
+  }
+
   // 2. Intent Filtering
   if (!isValidProductivityPrompt(actualInput.skill)) {
     return {
@@ -787,6 +899,78 @@ export async function seedProductivityData(userId: string) {
   await redis.del(keys.quotes);
   await redis.del(keys.practiced_rules);
 
+  // Seed predefined "Help me sleep 8 hours every night" skill track to demonstrate all app features
+  // for first-time users
+  const sleepChallenges = [
+    // 1. COMPLETED TASK (already checked off) - shows completion state
+    {
+      title: "example task which is already done",
+      completed: true,
+      steps: [],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 0,
+      completedAt: new Date(Date.now() - 86400000 * 7).toISOString(), // 7 days ago
+    },
+    // 2. OVERDUE TASK (fire effect) - demonstrates overdue warnings
+    {
+      title: "Set bedtime alarm for 10 PM",
+      completed: false,
+      steps: [],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 1,
+      deadline: new Date(Date.now() - 86400000 * 3).toISOString().split('T')[0], // 3 days ago (overdue)
+    },
+    // 3. TASK WITH STEPS (showing progress) - demonstrates step tracking
+    {
+      title: "Create consistent bedtime routine",
+      completed: false,
+      steps: [
+        { id: "s1", title: "Go to bed at same time each night", completed: true, deadline: new Date(Date.now() - 86400000 * 5).toISOString().split('T')[0] },
+        { id: "s2", title: "Create relaxing pre-sleep ritual (reading, meditation)", completed: true, deadline: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0] },
+        { id: "s3", title: "Turn off screens 1 hour before bed", completed: false, deadline: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0] }, // 2 days from now
+      ],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 2,
+      deadline: new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0], // 7 days from now
+    },
+    // 4. TASK WITH RESOURCES - demonstrates resource management
+    {
+      title: "Optimize sleep environment",
+      completed: false,
+      steps: [],
+      resources: [
+        { title: "Sleep Hygiene Guide", url: "https://example.com/sleep-hygiene", tags: ["health", "wellness"] },
+        { title: "Bedtime Routine Checklist", url: "https://example.com/bedtime-checklist", tags: ["checklist", "routine"] },
+      ],
+      role: "Help me sleep 8 hours every night",
+      order: 3,
+      deadline: new Date(Date.now() + 86400000 * 10).toISOString().split('T')[0], // 10 days from now
+    },
+    // 5. TASK WITH BOTH STEPS AND DEADLINE - combines multiple features
+    {
+      title: "Track sleep patterns",
+      completed: false,
+      steps: [
+        { id: "s1", title: "Log bedtime and wake time for 7 days", completed: false, deadline: new Date(Date.now() + 86400000).toISOString().split('T')[0] }, // tomorrow
+        { id: "s2", title: "Analyze sleep quality and adjust routine", completed: false, deadline: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0] }, // 3 days
+      ],
+      resources: [],
+      role: "Help me sleep 8 hours every night",
+      order: 4,
+      deadline: new Date(Date.now() + 86400000 * 14).toISOString().split('T')[0], // 2 weeks
+    },
+  ];
+
+  await batchSaveChallenges(userId, sleepChallenges);
+
+  // Set track-level deadline for the entire "Help me sleep 8 hours every night" track
+  const deadlines = await redis.get<Record<string, string>>(keys.track_deadline) || {};
+  deadlines["Help me sleep 8 hours every night"] = new Date(Date.now() + 86400000 * 30).toISOString().split('T')[0]; // 30 days from now
+  await redis.set(keys.track_deadline, deadlines);
+
   return { success: true };
 }
 
@@ -798,6 +982,7 @@ export interface UserPersona {
   interests?: string;
   name?: string;
   theme?: string;
+  mood?: string;
 }
 
 export async function getUserPersona(userId: string): Promise<UserPersona | null> {

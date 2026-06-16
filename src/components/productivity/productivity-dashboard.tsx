@@ -41,6 +41,8 @@ import { ShieldCheck, Sparkles, ArrowRight, TrendingUp, Zap, Target, Clock, Life
 import { cn } from "@/lib/utils";
 import { ContextHelp } from "@/components/ui/context-help";
 import { LevelBadge } from "@/components/productivity/level-badge";
+import { getDailyVibe } from "@/lib/daily-vibes";
+import { getGreetingState, oldestChallengeTimestamp } from "@/lib/greeting-config";
 
 export function ProductivityDashboard({
   userName: initialUserName,
@@ -87,19 +89,40 @@ export function ProductivityDashboard({
 
   const userName = googleProfile?.name || persona?.name || dashboardData.userName || initialUserName || "User";
 
+  // Roast the user (strikethrough greeting + savage line) only once they've sat
+  // on aged challenges WITHOUT finishing a single one. First-timers (fresh tasks)
+  // and anyone who's completed ≥1 challenge are greeted kindly.
+  const completedChallenges = challenges.filter(c => c.completed).length;
+  const oldestChallengeAt = oldestChallengeTimestamp(challenges);
+  const greetingState = getGreetingState(
+    completedChallenges,
+    challenges.length,
+    oldestChallengeAt,
+    currentTime.getTime()
+  );
+
+  // iOS home-screen feel: icons/cards "open" by scaling up from their own
+  // origin with a springy overshoot, staggered like apps launching.
   const containerVariants = {
     hidden: { opacity: 0 },
     show: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.1
-      }
-    }
+        delayChildren: 0.05,
+        staggerChildren: 0.055,
+      },
+    },
   };
 
   const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
+    hidden: { opacity: 0, scale: 0.55, y: 14, filter: "blur(8px)" },
+    show: {
+      opacity: 1,
+      scale: 1,
+      y: 0,
+      filter: "blur(0px)",
+      transition: { type: "spring" as const, stiffness: 320, damping: 22, mass: 0.7 },
+    },
   };
 
   return (
@@ -120,7 +143,25 @@ export function ProductivityDashboard({
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }}
               >
-                {getGreeting()}{userName ? `, ${userName}` : ""}! <span className="inline-block animate-bounce-slow">✨</span>
+                {greetingState.lazy ? (
+                  <>
+                    <span className="line-through text-muted-foreground/50 decoration-rose-500 decoration-4">
+                      {getGreeting()}{userName ? `, ${userName}` : ""}!
+                    </span>
+                    <motion.span
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.35, duration: 0.5 }}
+                      className="block mt-2 text-2xl md:text-4xl text-rose-500 leading-tight"
+                    >
+                      {greetingState.roast} 🎭
+                    </motion.span>
+                  </>
+                ) : (
+                  <>
+                    {getGreeting()}{userName ? `, ${userName}` : ""}! <span className="inline-block animate-bounce-slow">✨</span>
+                  </>
+                )}
               </motion.h1>
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 text-muted-foreground">
@@ -179,7 +220,8 @@ export function ProductivityDashboard({
           {/* Pomodoro Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -206,7 +248,8 @@ export function ProductivityDashboard({
           {/* Skills Mastery Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -235,7 +278,8 @@ export function ProductivityDashboard({
           {/* Streak Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -254,7 +298,8 @@ export function ProductivityDashboard({
           {/* Energy Stats */}
           <motion.div
             variants={itemVariants}
-            whileHover={{ y: -5 }}
+            whileHover={{ y: -6, scale: 1.03, transition: { type: "spring", stiffness: 400, damping: 18 } }}
+            whileTap={{ scale: 0.97 }}
             className="group relative bg-card/40 backdrop-blur-xl rounded-3xl p-6 border border-border/50 hover:bg-card/60 transition-all duration-500 overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -293,45 +338,28 @@ export function ProductivityDashboard({
 
             <div className="relative z-10 max-w-2xl">
               {(() => {
-                const day = currentTime.getDay();
-                const isWeekend = day === 0 || day === 6;
-                const dailyQuotes = [
-                  { text: "Rest is not idleness, and to lie sometimes on the grass under trees... is by no means a waste of time.", author: "John Lubbock" }, // Sun
-                  { text: "The secret of getting ahead is getting started.", author: "Mark Twain" }, // Mon
-                  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" }, // Tue
-                  { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" }, // Wed
-                  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" }, // Thu
-                  { text: "It always seems impossible until it's done.", author: "Nelson Mandela" }, // Fri
-                  { text: "The weekend is a time to reconnect with your soul and recharge your vision.", author: "Inspiration" } // Sat
-                ];
-
+                const vibe = getDailyVibe(currentTime);
                 return (
                   <>
                     <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary mb-6 flex items-center gap-3">
                       <div className="w-10 h-px bg-primary/30" />
-                      {isWeekend ? "Weekend Reflection" : "Daily Wisdom"}
+                      <span aria-hidden>{vibe.emoji}</span>
+                      {vibe.label}
                     </h2>
 
-                    {isWeekend ? (
-                      <div className="space-y-6">
-                        <p className="text-2xl md:text-3xl font-black text-foreground leading-[1.1] tracking-tight">
-                          I see you are working through the weekend. You must be working extremely hard, but remember to breathe.
-                        </p>
-                        <p className="text-muted-foreground text-sm md:text-base leading-relaxed font-medium bg-primary/5 p-6 rounded-2xl border-l-4 border-primary">
-                          Work can wait, but your time cannot. Every week you spend grinding away now, you might regret at 60 if you didn't enjoy the journey.
+                    <div className="space-y-6">
+                      <p className="text-2xl md:text-3xl font-black text-foreground leading-[1.1] tracking-tight">
+                        {vibe.headline}
+                      </p>
+                      <p className="text-muted-foreground text-sm md:text-base leading-relaxed font-medium bg-primary/5 p-6 rounded-2xl border-l-4 border-primary">
+                        {vibe.body}
+                        {vibe.cta && (
                           <span className="block mt-3 text-foreground font-bold">
-                            If you're working today, let it be for upskilling and personal growth—not just for others. Invest in yourself.
+                            {vibe.cta}
                           </span>
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <p className="text-3xl md:text-5xl font-black text-foreground leading-none tracking-tighter mb-4">
-                          "{dailyQuotes[day].text}"
-                        </p>
-                        <p className="text-primary font-black uppercase tracking-widest text-xs">— {dailyQuotes[day].author}</p>
-                      </div>
-                    )}
+                        )}
+                      </p>
+                    </div>
                   </>
                 );
               })()}

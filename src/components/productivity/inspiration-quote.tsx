@@ -16,7 +16,7 @@ export const inspirationQuoteSchema = z.object({
 });
 
 import { useProductivity } from "@/context/productivity-context";
-import { getInspirationalQuote, saveQuote } from "@/services/productivity-service";
+import { getInspirationalQuote, saveQuote, getCustomQuotes } from "@/services/productivity-service";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 
 type InspirationQuoteProps = z.input<typeof inspirationQuoteSchema>;
@@ -45,10 +45,8 @@ export function InspirationQuote({
       setCurrentQuote({ text: q.text, author: q.author, category: q.category });
 
       // Fetch custom quotes for management
-      const customPath = await getInspirationalQuote(userId, { category: "custom" });
-      if (Array.isArray(customPath)) setCustomQuotes(customPath);
-      else if (customPath.text && customPath.category === "custom") setCustomQuotes([customPath]);
-      else setCustomQuotes([]);
+      const customList = await getCustomQuotes(userId);
+      setCustomQuotes(customList);
     } catch (error) {
       console.error("Failed to fetch quote:", error);
     } finally {
@@ -141,51 +139,63 @@ export function InspirationQuote({
       </button>
 
       {showManage && (
-        <div className="mt-4 space-y-2 border-t border-primary/10 pt-4 animate-in fade-in duration-500">
+        <div className="mt-4 space-y-3 border-t border-primary/10 pt-4 animate-in fade-in duration-500">
+          <div className="flex justify-between items-center pb-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-primary/60">My Custom Quotes</span>
+            <button
+              onClick={() => setShowAddCustom(!showAddCustom)}
+              className="text-[10px] font-bold uppercase tracking-wider text-primary hover:text-primary/80 transition-colors px-2 py-1 rounded bg-primary/10 border border-primary/20"
+            >
+              {showAddCustom ? "Cancel" : "+ Add Quote"}
+            </button>
+          </div>
+
+          {/* Custom Quote Form */}
+          {showAddCustom && (
+            <div className="p-4 bg-background/50 rounded-lg border border-primary/10 space-y-3 animate-in fade-in slide-in-from-top-4">
+              <textarea
+                placeholder="Enter an inspirational quote..."
+                value={newQuoteText}
+                onChange={(e) => setNewQuoteText(e.target.value)}
+                className="w-full p-2 bg-background border border-border rounded-md text-sm focus:ring-1 focus:ring-primary outline-none text-foreground"
+                rows={3}
+              />
+              <input
+                placeholder="Author"
+                value={newAuthorText}
+                onChange={(e) => setNewAuthorText(e.target.value)}
+                className="w-full p-2 bg-background border border-border rounded-md text-sm focus:ring-1 focus:ring-primary outline-none text-foreground"
+              />
+              <button
+                onClick={handleSaveCustom}
+                disabled={isLoading || !newQuoteText || !newAuthorText}
+                className="w-full py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 transition-all"
+              >
+                {isLoading ? "Saving..." : "Save Quote"}
+              </button>
+            </div>
+          )}
+
           {customQuotes.length === 0 ? (
             <p className="text-[10px] text-muted-foreground italic text-center py-2">No custom quotes yet.</p>
           ) : (
-            customQuotes.map((q: any) => (
-              <div key={q.id} className="flex items-center justify-between p-2 rounded-lg bg-primary/5 border border-primary/10 group">
-                <div className="flex-1 min-w-0 pr-4">
-                  <p className="text-[10px] font-medium text-foreground truncate italic">"{q.text}"</p>
-                  <p className="text-[8px] text-muted-foreground">— {q.author}</p>
+            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+              {customQuotes.map((q: any) => (
+                <div key={q.id || q.text} className="flex items-center justify-between p-2 rounded-lg bg-primary/5 border border-primary/10 group">
+                  <div className="flex-1 min-w-0 pr-4">
+                    <p className="text-[10px] font-medium text-foreground truncate italic">"{q.text}"</p>
+                    <p className="text-[8px] text-muted-foreground">— {q.author}</p>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteQuote(q.id || q.text)}
+                    className="p-1 px-2 rounded bg-red-500/10 text-red-500 hover:bg-red-500/20 text-[8px] font-bold uppercase"
+                  >
+                    Delete
+                  </button>
                 </div>
-                <button
-                  onClick={() => handleDeleteQuote(q.id)}
-                  className="p-1 px-2 rounded bg-red-500/10 text-red-500 hover:bg-red-500/20 text-[8px] font-bold uppercase"
-                >
-                  Delete
-                </button>
-              </div>
-            ))
+              ))}
+            </div>
           )}
-        </div>
-      )}
-
-      {/* Custom Quote Form */}
-      {showAddCustom && (
-        <div className="mt-6 p-4 bg-background/50 rounded-lg border border-primary/10 space-y-4 animate-in fade-in slide-in-from-top-4">
-          <textarea
-            placeholder="Enter an inspirational quote..."
-            value={newQuoteText}
-            onChange={(e) => setNewQuoteText(e.target.value)}
-            className="w-full p-2 bg-background border border-border rounded-md text-sm focus:ring-1 focus:ring-primary outline-none"
-            rows={3}
-          />
-          <input
-            placeholder="Author"
-            value={newAuthorText}
-            onChange={(e) => setNewAuthorText(e.target.value)}
-            className="w-full p-2 bg-background border border-border rounded-md text-sm focus:ring-1 focus:ring-primary outline-none"
-          />
-          <button
-            onClick={handleSaveCustom}
-            disabled={isLoading || !newQuoteText || !newAuthorText}
-            className="w-full py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:opacity-90 transition-all"
-          >
-            {isLoading ? "Saving..." : "Save Quote"}
-          </button>
         </div>
       )}
     </div>

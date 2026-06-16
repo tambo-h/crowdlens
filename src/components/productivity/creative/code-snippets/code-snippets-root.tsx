@@ -39,6 +39,10 @@ export const CodeSnippetsRoot = React.forwardRef<HTMLDivElement, CodeSnippetsRoo
             setIsLoading(true);
             try {
                 const result = await saveSnippetService(userId, { title, code, language, tags });
+                if (!result || "limitReached" in result) {
+                    console.warn("[Limit] snippet cap reached");
+                    return;
+                }
                 const newSnippet: Snippet = {
                     id: result.id,
                     title,

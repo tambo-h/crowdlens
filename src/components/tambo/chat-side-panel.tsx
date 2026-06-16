@@ -5,11 +5,17 @@ import { MessageThreadFull } from "./message-thread-full";
 import { ThreadHistory, ThreadHistoryHeader, ThreadHistoryList, ThreadHistoryNewButton, ThreadHistorySearch } from "./thread-history";
 import { ChevronRight, ChevronLeft, MessageSquare, X, History, Maximize2, Minimize2, GripHorizontal, Sparkles } from "lucide-react";
 import { useProductivity } from "@/context/productivity-context";
+import { getAssistantName, PERSONALITY_META } from "@/lib/personalities";
+import { useRipple } from "@/components/productivity/effects/task-effects";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function ChatSidePanel() {
-    const { isChatOpen, setIsChatOpen } = useProductivity();
+    const { isChatOpen, setIsChatOpen, persona } = useProductivity();
+    const mood = persona?.mood;
+    const assistantName = getAssistantName(mood);
+    const assistantEmoji = mood ? PERSONALITY_META[mood]?.emoji : undefined;
+    const { onPointerDown, rippleNodes } = useRipple();
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [panelWidth, setPanelWidth] = useState(400);
 
@@ -25,8 +31,10 @@ export function ChatSidePanel() {
                         whileHover={{ scale: 1.1, y: -5 }}
                         whileTap={{ scale: 0.9 }}
                         onClick={() => setIsChatOpen(true)}
-                        className="fixed bottom-20 md:bottom-8 right-4 md:right-8 z-50 p-4 md:p-5 bg-primary text-primary-foreground rounded-2xl md:rounded-3xl shadow-[0_20px_50px_rgba(61,61,61,0.3)] hover:shadow-[0_25px_60px_rgba(61,61,61,0.4)] transition-all duration-500 group pointer-events-auto border border-white/20"
+                        onPointerDown={onPointerDown}
+                        className="ripple-host fixed bottom-20 md:bottom-8 right-4 md:right-8 z-50 p-4 md:p-5 bg-primary text-primary-foreground rounded-2xl md:rounded-3xl shadow-[0_20px_50px_rgba(61,61,61,0.3)] hover:shadow-[0_25px_60px_rgba(61,61,61,0.4)] transition-all duration-500 group pointer-events-auto border border-white/20"
                     >
+                        {rippleNodes}
                         <div className="relative">
                             <MessageSquare className="w-6 h-6" />
                             <motion.span
@@ -43,15 +51,16 @@ export function ChatSidePanel() {
             <AnimatePresence mode="wait">
                 {isChatOpen && (
                     <motion.div
-                        initial={{ opacity: 0, x: "20%", scale: 0.95, filter: "blur(20px)" }}
+                        initial={{ opacity: 0, rotateY: -95, scale: 0.92, filter: "blur(14px)" }}
                         animate={{
                             opacity: 1,
-                            x: 0,
+                            rotateY: 0,
                             scale: 1,
                             filter: "blur(0px)",
                         }}
-                        exit={{ opacity: 0, x: "20%", scale: 0.95, filter: "blur(20px)" }}
-                        transition={{ type: "spring", stiffness: 200, damping: 25 }}
+                        exit={{ opacity: 0, rotateY: 95, scale: 0.92, filter: "blur(14px)" }}
+                        // 3D door-swing: the panel swivels open on its right-edge hinge.
+                        transition={{ type: "spring", stiffness: 260, damping: 22, mass: 0.9 }}
                         className={cn(
                             "fixed flex flex-col glass-panel border border-border/50 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.1)] dark:shadow-[0_50px_100px_-20px_rgba(0,0,0,0.5)] pointer-events-auto origin-right overflow-hidden",
                             isFullscreen
@@ -60,7 +69,8 @@ export function ChatSidePanel() {
                         )}
                         style={{
                             width: isFullscreen ? undefined : (typeof window !== 'undefined' && window.innerWidth >= 768 ? Math.max(350, Math.min(panelWidth, 850)) : undefined),
-                            direction: "rtl"
+                            direction: "rtl",
+                            transformPerspective: 1400
                         }}
                     >
                         <div style={{ direction: "ltr" }} className="w-full h-full flex flex-col overflow-hidden relative">
@@ -77,7 +87,19 @@ export function ChatSidePanel() {
                                         <Sparkles className="w-5 h-5 text-white" />
                                     </motion.div>
                                     <div>
-                                        <h2 className="text-sm font-black text-foreground uppercase tracking-tighter">AI challenge assistant</h2>
+                                        <AnimatePresence mode="wait">
+                                            <motion.h2
+                                                key={assistantName}
+                                                initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
+                                                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                                                exit={{ opacity: 0, y: -6, filter: "blur(4px)" }}
+                                                transition={{ duration: 0.25 }}
+                                                className="text-sm font-black text-foreground uppercase tracking-tighter flex items-center gap-1.5"
+                                            >
+                                                {assistantEmoji && <span className="text-base leading-none">{assistantEmoji}</span>}
+                                                {assistantName}
+                                            </motion.h2>
+                                        </AnimatePresence>
                                     </div>
                                 </div>
 

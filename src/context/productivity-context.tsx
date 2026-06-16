@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 
 import { Challenge, getChallenges, toggleChallenge as toggleChallengeService, saveChallenge as saveChallengeService, startPomodoroSession as startPomodoroService, seedProductivityData, getEnergyData, logEnergyLevel as logEnergyService, expandChallenge as expandChallengeService, checkUserExistence, UserPersona } from "@/services/productivity-service";
 
@@ -40,6 +40,7 @@ interface PomodoroState {
 interface ProductivityContextType {
     // Auth/User
     userId: string | null;
+    isAuthLoading: boolean;
     setUserId: React.Dispatch<React.SetStateAction<string | null>>;
     onboardGuest: () => Promise<void>;
     googleProfile: GoogleProfile | null;
@@ -124,10 +125,17 @@ interface ProductivityContextType {
     setTheme: (theme: string) => Promise<void>;
 }
 
-const ProductivityContext = createContext<ProductivityContextType | undefined>(undefined);
+export const ProductivityContext = createContext<ProductivityContextType | undefined>(undefined);
+
+/**
+ * Non-throwing accessor — returns null when used outside ProductivityProvider
+ * (e.g. the standalone /chat route). Use when the consumer is optional.
+ */
+export const useProductivitySafe = () => useContext(ProductivityContext);
 
 export function ProductivityProvider({ children }: { children: React.ReactNode }) {
     const [userId, setUserId] = useState<string | null>(null);
+    const [isAuthLoading, setIsAuthLoading] = useState(true);
     const [googleProfile, setGoogleProfile] = useState<GoogleProfile | null>(null);
     const [activeView, setActiveView] = useState("dashboard");
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -320,6 +328,9 @@ export function ProductivityProvider({ children }: { children: React.ReactNode }
             .catch(() => {
                 const storedId = localStorage.getItem("taskstack_pin_id");
                 if (storedId) setUserId(storedId);
+            })
+            .finally(() => {
+                setIsAuthLoading(false);
             });
     }, []);
 
@@ -405,10 +416,19 @@ export function ProductivityProvider({ children }: { children: React.ReactNode }
         triggerCreativeRefresh();
     };
 
+    // Show the full-screen loading state only on the very first load for a user.
+    // Subsequent refreshes (triggered by creativeRefreshTrigger after a toggle,
+    // save, etc.) run in the BACKGROUND so the skills list never unmounts —
+    // otherwise the list remounts, scroll jumps to top, and entrance animations
+    // replay (the "jittery checkoff" bug).
+    const initialChallengeLoadDone = useRef(false);
     useEffect(() => {
         if (userId) {
-            refreshChallenges();
+            refreshChallenges(initialChallengeLoadDone.current);
             refreshCurrentEnergy();
+            initialChallengeLoadDone.current = true;
+        } else {
+            initialChallengeLoadDone.current = false;
         }
     }, [refreshChallenges, refreshCurrentEnergy, creativeRefreshTrigger, userId]);
 
@@ -636,7 +656,7 @@ export function ProductivityProvider({ children }: { children: React.ReactNode }
 
     return (
         <ProductivityContext.Provider value={{
-            userId, setUserId, onboardGuest,
+            userId, isAuthLoading, setUserId, onboardGuest,
             googleProfile, isGoogleUser, signInWithGoogle, googleLogout,
             challenges, isLoadingChallenges, expandingIds, refreshChallenges, toggleChallenge: handleToggleChallenge, expandChallengeDetails, abortExpansion,
             saveChallenge: handleSaveChallenge, updateChallenge: handleUpdateChallenge, deleteChallenge: handleDeleteChallenge, deleteRoleTrack: handleDeleteRoleTrack,
